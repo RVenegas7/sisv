@@ -1,0 +1,135 @@
+# Espejo del legacy y ETL
+
+SISV no escribe en Oracle: clona la data del legacy en PostgreSQL y construye todo encima. El espejo
+se refresca **cada martes o miércoles**.
+
+## Flujo semanal oficina ↔ casa
+
+Dos scripts, uno por lado, con lista negra explícita para no tener que recordar qué traer.
+
+### 1. `migracion/oficina_refrescar_y_exportar.sh` (en la oficina)
+
+Oracle vivo → espejo crudo en PostgreSQL + `espejo_extra` → `pg_dump -Fc` a `descarga/` con
+`SHA256SUMS`.
+
+- `HACER_RESPALDO=1` exporta además el Oracle con `respaldo_total.sh`.
+- **No corre el ETL por defecto**; con `HACER_ETL=1` sí lo corre y con `HACER_TERRITORIO=1`
+  regenera `territorio_apn`.
+- `MONTAR=1` si la raíz del equipo está sin espacio.
+
+### 2. `migracion/aplicar_dump_oficina.sh` (en casa)
+
+`newgrp docker -c "..."`; **dry-run por defecto**, `--ejecutar` aplica.
+
+1. Verifica SHA256.
+2. Restaura en `sis_salud_db_oficina`.
+3. **Guarda contra regresión**: aborta si el espejo de la oficina viene con menos filas (salvo
+   `--forzar`).
+4. Reemplaza el espejo crudo local (`sismai`/`inbdlar1`/`historico`; conserva `legacy`).
+5. Copia `espejo_extra`.
+6. **Corre el ETL en casa** (ver `etl_comandos.sh`).
+
+`--solo-certificados` es el camino rápido aditivo (`aplicar_dump_oficina.py`, resuelve centro por
+`establecimiento`). **Nunca trae** `territorio_apn` (estática) ni tablas de la app; el refresco es
+aditivo y conserva la codificación CIE y la configuración.
+
+### `migracion/etl_comandos.sh` (fuente única del ETL)
+
+La lista de comandos del paso ETL vive aquí y la invocan los dos lados (paso 6 del script de casa y
+el script de la oficina con `HACER_ETL=1`), para que «correr el ETL en la oficina» no se vuelva a
+olvidar. Dry-run por defecto, `--ejecutar` aplica, `--solo-certificados` es el camino rápido.
+
+Incluye: `importar_legacy_registros`, `importar_legacy_vigilancia`,
+`recuperar_establecimiento_defuncion`, `asignar_organizacion_legacy`,
+`completar_numero_certificado`, `completar_edad_defuncion`, `completar_nacimiento_legacy`,
+`completar_transcritor_nacimiento|defuncion|ficha`, `sembrar_registradores_legacy`.
+
+## Dos fallos silenciosos del primer refresco completo (05/11/2026) — corregidos
+
+### `imp` perdía 194 filas sin fallar
+
+El `.dmp` de `exp` recrea las columnas como `VARCHAR2(n BYTE)` e `imp` **ignora
+`NLS_LENGTH_SEMANTICS`** (del cliente y del servidor): en una base `AL32UTF8` un texto con acentos
+ocupa 2 bytes por carácter y la fila que llega al límite se rechaza con `IMP-00019`/`ORA-12899`,
+pero `imp` **sigue y termina «successfully with warnings»**. La verificación de conteos del pipeline
+no lo detecta (compara el Oracle local ya mutilado contra PostgreSQL, no contra el origen).
+
+Arreglo integrado como **paso 4b**: `migracion/espejo_reparar_rechazos.py` lee los `imp_*.log`,
+pasa las columnas a `VARCHAR2(n CHAR)` con el `maximum` del propio error, **deshabilita los triggers
+del esquema** (quedan `INVALID` y bloquean con `ORA-04098`), hace `TRUNCATE` + reimport por parfile
+con `IGNORE=Y` e **itera**, porque un registro puede chocar con varias columnas.
+
+Resultado del día: **348/348 tablas sin diferencias**, `CERTNACIMIENTO` 440.833 / `NAC_MADRE`
+440.850 / `CASOS_MMI` 10.798.
+
+### `importar_legacy_vigilancia` no era idempotente
+
+El `bulk_create` de las fichas `LEGACY-MMI`/`LEGACY-VIOLENTA` reventaba en la segunda corrida
+(`UniqueViolation` en `codigo_notificacion`) y, con `set -e`, dejaba el resto del ETL sin correr.
+Ahora `_cargar_fichas_masivas` hace **UPSERT** (`update_conflicts=True`,
+`unique_fields=["codigo_notificacion"]`, `update_fields=CAMPOS_FICHA`): el refresco actualiza la
+ficha en vez de duplicarla.
+
+## Estado del espejo al 05/11/2026 (último aplicado en casa)
+
+`exp` del 04/11, `MONTAR=1` porque la raíz estaba al 100 %: nacimientos **440.520**, defunciones
+**192.631**, consolidados ENO **91.464** (filas 563.486), EPI-15 **21.558**, fichas **23.207**
+(MMI 10.798 + violenta 12.409), CIE codificadas **141.214** / pendientes **51.417**, registradores
+**3.915**. Semana **43** completa (267 consolidados de morbilidad + 1 de mortalidad; el origen tiene
+353 documentos ENO) y **44 sin consolidar** (el último documento es del 04/11).
+
+Dump para casa: `descarga/sis_salud_db_20261105.dump` + `SHA256SUMS`.
+
+## Centros que la oficina agrupa y el certificado separa
+
+Los dos `HOSP. DR. PASTOR OROPEZA` (IVSS/Barquisimeto vs Carora) comparten la org 800 de la oficina;
+casa los separa por `establecimiento` (org 22 Carora / org 426 IVSS). `asignar_organizacion_legacy`
+ahora prioriza el nombre **exacto** sobre el normalizado (su `normalizar()` borra los paréntesis y
+colapsaba ambos centros en uno).
+
+## Recuperación del hueco MM/MN (ventana del 29/09/2026)
+
+La captura se cortó el 02/08/2026; el centro siguió generando sobres, así que los datos existen en
+el sistema del centro y no llegaron a PostgreSQL. El orden importa: no se carga antes de extraer ni
+se concilia antes de cargar.
+
+| Paso | Qué | Cómo |
+|---|---|---|
+| 0 | Pre-vuelo | `migracion/preflight_ventana.sh` |
+| 1 | Bajar del Oracle 10g | `migracion/extraer_mm_mn_roto.sh` + `.sql` |
+| 2 | Cargar en PostgreSQL | `manage.py cargar_mm_mn_roto` |
+| 3 | Conciliar | `/reportes` + acta en `auditoria/` |
+
+- **`preflight_ventana.sh`** (sin red): comprueba que no haya un `exp`/`expdp` corriendo, que exista
+  un dump de hoy posterior a las 13:00, que el `routlar1_*.ZIP` más reciente traiga sus 5 archivos y
+  calcula el `DESDE` recomendado desde lo último cargado. Sale con código 1 si hay fallos.
+  Variables: `DIR_RESPALDO`, `DIR_SOBRES`, `HORA_RESPALDO`, `SOLAPES`, `DESDE`, `RESPALDO=0`.
+- **`extraer_mm_mn_roto.sh`**: **solo lectura** (`SELECT` + `SPOOL`); no toca `SISMAI.EVENTOS_SINC`
+  ni la cola. Escribe 12 CSV con `;` en `salida_mm_mn_<fecha>/`. El encabezado lo pone el propio SQL
+  (`SELECT 'ID;FECHA_M;...' FROM DUAL`), así que el orden de columnas se lee por nombre y, si falta
+  una, aborta diciendo cuál. Modo local o remoto (`HOST=192.168.5.200`, `sshpass`/`expect`).
+  `DESDE=01/08/2026` por defecto, `SIMULAR=1` para ver qué haría. `WHENEVER SQLERROR EXIT`: si una
+  consulta falla, borra los CSV parciales. **El manifiesto cuenta líneas físicas** (cada total
+  incluye su fila de encabezado).
+- **`manage.py cargar_mm_mn_roto --directorio <dir> [--ejecutar] [--limite N]`**: sin `--ejecutar`
+  solo informa.
+  - **Idempotente** por `registro_numero` (`LEG-CERT-{id}` / `LEG-RN-{id}`).
+  - **No pisa trabajo humano**: el CIE revisado y `codificacion_pendiente=False` se conservan, y un
+    valor vacío nunca borra uno que ya había.
+  - La organización se resuelve por **nombre de establecimiento** dentro del árbol Lara (raíces
+    67754 / 3441583108). Si el catálogo no trae las raíces **aborta**. Las que falten se crean con
+    código `LEGCSV-nnnn`.
+  - `--limite` aplica a los **datos**, nunca a los catálogos.
+  - **No se cargan** `nacimiento_tardio`, `casosmmi`, `renglon_casosmm` ni `renglon_casosmi`: no hay
+    modelo en `registros`; quedan como evidencia.
+  - El MN del tablero y del acta sale de `Defuncion`, no de `renglon_casosmi`.
+
+## Notas de migración Oracle → PostgreSQL
+
+- `oracledb` en modo Thin falla por cifrados obsoletos: usar `sqlplus`/`exp` nativos. Modo Thick
+  con Instant Client antiguo solo si es imprescindible.
+- openSUSE 11.4 no soporta sintaxis moderna: comandos tradicionales.
+- Verificar `ORACLE_HOME` y `ORACLE_SID` antes de invocar `sqlplus`.
+- Mapeo: `NUMBER`→INTEGER/DECIMAL, `VARCHAR2`→VARCHAR, `DATE`→TIMESTAMP/DATE.
+- Encoding: la base es `WE8ISO8859P1`; forzar `NLS_LANG=...AL32UTF8` en `sqlplus`.
+- No hay código fuente del sistema antiguo: todo se deduce de la BD.

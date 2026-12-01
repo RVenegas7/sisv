@@ -76,7 +76,7 @@ class Command(BaseCommand):
         "del ruteo Oracle: viaja el ESTADO CONSOLIDADO ACTUAL de toda fila cuyo último evento en "
         "EVENTOS_SINC dentro de la ventana es INSERT(1) o UPDATE(2). Las filas con último evento "
         "DELETE(3) no viajan. Fuente de eventos: sismai.EVENTOS (espejo). "
-        "Salida: ZIP con CSV por tabla T_*, T_EVENTOS.csv y resumen de conteos estilo repllar1.log. "
+        "Salida: ZIP con CSV por tabla T_*, T_EVENTOS.csv y resumen de conteos estilo replLAR1.log. "
         "Referencia del contrato: enviados/routlar1_482026_1526.ZIP (04/08/2026 = SE-31, la semana del 02 al 08/08) y legancy/analisis/schema_routlar1.sql."
     )
 

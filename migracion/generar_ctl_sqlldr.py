@@ -17,14 +17,14 @@
 #    - Antes se llenaba TEMP con el plan B (PL/SQL, replicar_controlado.sql);
 #      ahora se llena con SQL*Loader desde los CSV de exportar_rutalara, que ya
 #      replican el contrato del ruteo (PENDIENTES.md §38). El log de esa carga
-#      es el nuevo repllar1.log del sobre (los otros 4 archivos los arma
+#      es el nuevo replLAR1.log del sobre (los otros 4 archivos los arma
 #      generar_paquete_live.sh: routlar1.dmp + routlar1.log del exp, y los
 #      2 logs stub copyhistlar1.log / bloqlar1.log).
 #
 #  QUÉ GENERA
-#    - Un `.ctl` por cada CSV de exportar_rutalara, EXCEPTO T_CERTNACI (el
-#      esquema TEMP real del servidor no tiene esa tabla; ver §39.6.3). El
-#      manifiesto T_EVENTOS se carga también (sin cabecera, 4 de 6 columnas).
+#    - Un `.ctl` por cada CSV de exportar_rutalara, incluida `T_CERTNACI` (la
+#      tabla ya existe en el TEMP real desde el 13/11/2026; ver §34.3/§39.6.7).
+#      El manifiesto T_EVENTOS se carga también (sin cabecera, 4 de 6 columnas).
 #    - Un archivo `_orden.txt` con el orden de carga y un resumen por tabla.
 #
 #  REGLAS QUE APLICA (PENDIENTES.md §39.6.3)
@@ -86,11 +86,6 @@ RE_FECHA_SOLO = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
 # Orden de columnas del manifiesto T_EVENTOS (es el único CSV sin cabecera).
 T_EVENTOS_COLUMNAS = ["TABLA", "EVENTO", "FECHA", "ID"]
-
-# La tabla T_CERTNACI existe en el spec (y en el DDL del espejo) pero NO en el
-# esquema TEMP real del servidor de la oficina; el sobre real tampoco la trae.
-# Ver PENDIENTES.md §39.6.3 y §34.
-TABLA_SALTADA = "T_CERTNACI"
 
 
 def _raiz():
@@ -255,15 +250,9 @@ def main():
     orden_carga = []
     generados = {}  # tabla -> texto del .ctl (solo se escribe si no hay errores)
     total_filas = 0
-    total_saltadas = 0
     problemas = []
 
     for tabla in tablas:
-        if tabla == TABLA_SALTADA:
-            total_saltadas += 1
-            print(f"  [SALTADA] {tabla}: no existe en TEMP (ver §39.6.3); no se genera .ctl")
-            continue
-
         # Columnas que trae el CSV y cabecera sí/no.
         if tabla == "T_EVENTOS":
             cols_csv = T_EVENTOS_COLUMNAS
@@ -353,8 +342,7 @@ def main():
             f.write("\n".join(orden_carga) + "\n")
         print(f"\nEscritos {len(generados)} .ctl en {args.salida}/ + _orden.txt")
 
-    print(f"\nResumen: {len(generados)} tablas listas, {total_filas} filas, "
-          f"{total_saltadas} saltadas ({TABLA_SALTADA}).")
+    print(f"\nResumen: {len(generados)} tablas listas, {total_filas} filas.")
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ comprobar que los **conteos** cuadran a cero.
 | Eje | Resultado |
 | --- | --- |
 | **Regla de selección** (IDs viajeros) | **EQUIVALENTE**: 22/22 tablas event-driven, **0 diferencias de IDs** en ambos sobres. Viaja el estado consolidado de cada fila cuyo **último evento en la ventana es INSERT(1)/UPDATE(2)**; DELETE(3) no viaja. El `T_EVENTOS` del `.dmp` es el manifiesto exacto. |
-| **Estructura de columnas** | **81/82 exactas** (nombre+orden). Solo falta `T_CERTNACI` (el sobre real no la trae, §34). |
+| **Estructura de columnas** | **81/82 exactas** (nombre+orden) en la fecha del checkpoint. Desde el 17/11 el sobre real trae `T_CERTNACI`, así que la referencia vigente es **82/83** (§34.3). |
 | **Contenido campo a campo** | ENV14: 31 filas comparables; ENV20: 16 filas. En ambos **0 discrepancias de lógica** (42 y 20 diferencias de campo, respectivamente): frescura del espejo (filas tocadas tras el 02/10) o artefactos de formato (fechas `DATE` con/sin hora). |
 | **Conteos por tabla** | DIF explicadas: espejo congelado al 02/10 vs ventanas 06/10→20/10. |
 
@@ -38,7 +38,9 @@ comprobar que los **conteos** cuadran a cero.
 ## Pendiente único
 
 Repetir la comparación **tras el refresco del espejo (§32/§37)**: ahí los conteos deben quedar en
-**0 diferencias** y quedaría probada la sustitución completa del `exp` del legado.
+**0 diferencias** y quedaría probada la sustitución completa del `exp` del legado. Al 01/12/2026 el
+espejo local sigue congelado al 05/11 y el sobre real ya viaja con 5 archivos/83 tablas (`T_CERTNACI`
+incluida), así que la referencia para repetirla es **82/83** (§34.3).
 
 ## Entorno dejado
 
