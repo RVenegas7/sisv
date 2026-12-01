@@ -3516,7 +3516,7 @@ llega a **53** (semana epidemiológica). El origen lo confirma: el ETL saca el p
   `?anio=2026&mes=8` da 165 consolidados y el CSV sale con cabecera `mes`. Suite **263 pruebas OK**,
   `makemigrations --check` sin cambios, `npm test` 13 OK y `npm run build` OK.
 
-## 34. [PENDIENTE OFICINA 14/10/2026, ampliado 11/11/2026; **causa raíz hallada 13/11/2026, §34.2**] Por qué el sobre al central sale con 4 archivos y no 5
+## 34. [HECHO 01/12/2026; causa raíz 13/11/2026, §34.2; verificación §34.3] Por qué el sobre al central salía con 4 archivos y no 5
 
 Se ejecutó el reconocimiento de solo lectura `migracion/recon_repllar1.sh` contra `192.168.5.200`
 (reporte en `auditoria/recon_repllar1_20261014.txt`) y el diagnóstico
@@ -3709,10 +3709,49 @@ Windows, no por la VM, el respaldo, el Oracle ni el empaquetado:
 5. Generar el sobre desde Windows y contar **5 archivos**. Criterio de aceptación de §34.1 sin cambios.
 
 > Los `.sql` **no viven en este repositorio** (están en el share `\\SRVSIS\Salud\SISMAI\` y en el
-> disco del cliente `192.168.5.133`), así que no hay cambio de código que commitear: la corrección es
-> en el cliente. Lo que se conserva aquí es el diagnóstico y el procedimiento. Si el usuario consigue
-> una copia de los `.sql`, conviene guardarla en `migracion/cliente_windows/` para poder versionar la
-> diferencia (hoy no existe esa carpeta).
+> disco del cliente), así que no hay cambio de código que commitear: la corrección es en el cliente.
+> Una copia corregida quedó versionada en `migracion/cliente_windows/` (ver §34.3).
+
+### 34.3 [CERRADO 01/12/2026] Verificación: el sobre sale con 5 archivos y `T_CERTNACI`
+
+**Confirmado por el usuario y verificado en los sobres reales.** El servidor de producción fue
+reemplazado por una VM nueva (`sismai-lara`, mismo `192.168.5.200`) y la corrección se aplicó en los
+dos lados: los `.sql` del share del servidor y el equipo Windows desde donde corre
+`SistemaTransferencia.exe`. La unidad `T:` no existía o estaba bloqueada para escritura; ahora el
+`SPOOL` escribe en el disco del Windows (`C:\RoutLar1`) y el log sí se genera.
+
+**Scripts corregidos (servidor):**
+
+- `/home/salud/Aplicaciones/Dbadoc/replica/scripts/cr_repli.sql` — línea 1
+  `SPOOL C:\RoutLar1\replLAR1.log;`, `ID_OLD` en línea 129, `CREATE TABLE TEMP.T_CERTNACI` en línea
+  127 y **83 `CREATE TABLE`** en total.
+- `r_naccer.sql` — usa `ID_OLD` en el `INSERT` y en el `UPDATE`.
+- Respaldos de la corrección: `cr_repli.sql.bak_20261113_spool` y
+  `r_naccer.sql.bak_20261113_idold`.
+- Copia versionada en el repo: `migracion/cliente_windows/` (+ `LEEME.md` con el diff).
+
+**Evidencia en los sobres** (archivados en `/home/informatica/Documentos/puente/`):
+
+| Sobre | Archivos | `T_CERTNACI` | Tablas en `routlar1.dmp` |
+|---|---|---|---|
+| `routlar1_10112026_1541.ZIP` | 4 | no | 82 |
+| `routlar1_17112026_1228.ZIP` | **5** | **sí** | **83** |
+| `routlar1_24112026_136.ZIP` | **5** | **sí** | **83** |
+
+⚠ El quinto archivo se llama **`replLAR1.log`** (con `LAR1` en mayúsculas), no `repllar1.log`.
+
+**Servidor nuevo (misma estructura, verificado 01/12/2026):** Oracle 10.1.0.3.0, instancia `lar1`;
+`SISMAI` 350 tablas, `INBDLAR1` 83, `HISTORICO` 10 y `TEMP` **83** (antes 82: ya está `T_CERTNACI`).
+Última réplica: tablas `TEMP` creadas el **24/11 12:37**, ventana de `T_EVENTOS` 17/11 14:26 →
+24/11 12:23, con `T_CERTNACI` 353, `T_CERTMORT` 260 y `T_EVENTOS` 9.320. `SISMAI.EVENTOS` sigue
+capturando (máximo del 01/12 a las 08:14). El listener solo escucha en `192.168.5.200`: conectar a
+`//192.168.5.200:1521/bdlar1` (`localhost` da `ORA-12541`).
+
+**Envío:** los martes se han enviado los sobres; el del **martes 01/12 estaba pendiente** al cierre
+de esta verificación (la réplica corre hacia el mediodía; los anteriores salieron ~13:07).
+
+**Lo que NO cambia:** SISV sigue produciendo CSV, no el `.dmp`. Para que SISV empaquete su propio
+sobre sigue haciendo falta poder cargar `TEMP` (ver §39.6.7).
 
 ## 35. [HECHO 14/10/2026 — informe de calidad] Duplicados, transcripción y caracteres raros en el número real del certificado
 
@@ -4364,6 +4403,22 @@ El sobre de 5 archivos se arma con: `exportar_rutalara` (CSV) → `generar_ctl_s
 (`routlar1.dmp` + `routlar1.log` del `exp` + `repllar1.log` + 2 logs stub). El `repllar1.log` de esta
 vía es la salida real de `sqlldr` (más fiel que el del plan B), así que de los 3 logs «no reproducibles»
 de §39.6.4 quedan solo 2 (`copyhistlar1.log` y `bloqlar1.log`).
+
+#### 39.6.7 [ESTADO 01/12/2026] El envío ya no depende de esta vía; el permiso sobre `TEMP` sigue pendiente
+
+Verificado contra el servidor nuevo:
+
+- **`TEMP` ya tiene 83 tablas**, incluida `T_CERTNACI` (el sobre real la trae desde el 17/11). El
+  generador de `.ctl` **ya no la salta**: se quitó `TABLA_SALTADA` en `migracion/generar_ctl_sqlldr.py`
+  y la tabla se trata como cualquier otra (el DDL del espejo y el `rutarala_spec.json` la incluyen).
+- **Sigue bloqueado el permiso:** la cuenta `respaldo` tiene **0 privilegios sobre `TEMP`**
+  (`all_tab_privs` sin filas para `table_schema='TEMP'` el 01/12/2026). `sqlldr` y `exp` 10.1 están
+  instalados, pero no puede cargar.
+- **El envío semanal ya funciona sin esta vía:** el sobre lo produce el cliente Windows del legacy
+  (§34.3). Esta ruta queda como opcional para que SISV genere su propio `.dmp`, y requiere
+  autorización de `INSERT` sobre `TEMP` (o la cuenta de `TEMP`).
+- No verificable con `respaldo`: si otra cuenta (p. ej. `SISMAI`) tiene esos privilegios. Confirmarlo
+  con la cuenta DBA si se retoma la vía.
 
 ## 40. [PENDIENTE OFICINA 20/10/2026] La oficina ve ceros porque el ETL solo corre en casa
 
@@ -5256,3 +5311,54 @@ nacimientos, mínimo de 8 dígitos, no confunde con un dígito previo, sufijo am
 prioridad del Nº impreso, el registro completo sigue funcionando, alcance y filtro `?q=` del listado.
 Frontend 28 OK y `npm run build` correcto; contenedor `sisv_app` reconstruido y sirviendo el bundle
 nuevo en `:8020`.
+
+## 50. [HECHO 01/12/2026] Servidor nuevo y cierre del sobre: 5 archivos con `T_CERTNACI`
+
+**Contexto:** el servidor legacy fue reemplazado por una VM nueva y el envío semanal al central quedó
+funcionando con los 5 archivos. Se documenta la verificación completa para no volver a diagnosticar lo
+mismo.
+
+### 50.1 Servidor nuevo (`sismai-lara`) — misma estructura
+
+- Oracle **10.1.0.3.0**, SID `lar1`, servicio `bdlar1`, `192.168.5.200`.
+- Tablas: `SISMAI` **350**, `INBDLAR1` **83**, `HISTORICO` **10**, `TEMP` **83** (antes 82).
+- **`TEMP.T_CERTNACI` ya existe** (era la tabla que faltaba desde el 08/09).
+- El listener solo escucha en `192.168.5.200`: conectar a `//192.168.5.200:1521/bdlar1`;
+  `@//localhost:1521/bdlar1` da `ORA-12541`.
+- `SISMAI.EVENTOS` sigue siendo la cola viva (máximo del 01/12 a las 08:14). `EVENTOS_SINC` sigue
+  congelada desde el 21/09.
+- Respaldos diarios en `~/respaldo`: `BDSISMAI.DMP` + `BDSISMAI.LOG` y `bkdlar1_<DDMMAA>.tgz`.
+
+### 50.2 Última réplica y contenido
+
+- Tablas `TEMP` creadas el **24/11/2026 12:37**; ventana de `T_EVENTOS` 17/11 14:26 → 24/11 12:23.
+- `T_EVENTOS` 9.320 · `T_CERTNACI` 353 · `T_CERTMORT` 260 · `T_MADRNACI` 353 · `T_RNACNACI` 353.
+- El envío del **martes 01/12 estaba pendiente** al cierre (la réplica corre hacia el mediodía; los
+  sobres anteriores salieron ~13:07).
+
+### 50.3 Sobres verificados
+
+Archivados en la estación de oficina, `/home/informatica/Documentos/puente/`:
+
+| Sobre | Archivos | `T_CERTNACI` | Tablas del `.dmp` |
+|---|---|---|---|
+| `routlar1_10112026_1541.ZIP` | 4 | no | 82 |
+| `routlar1_17112026_1228.ZIP` | **5** | **sí** | **83** |
+| `routlar1_24112026_136.ZIP` | **5** | **sí** | **83** |
+
+- El quinto archivo es **`replLAR1.log`** (mayúsculas), no `repllar1.log`.
+- La corrección se aplicó en los `.sql` del share y en el equipo Windows; los scripts corregidos se
+  versionaron en `migracion/cliente_windows/`.
+
+### 50.4 Lo que sigue pendiente
+
+- **Refresco del espejo en casa:** el último aplicado es el del 05/11
+  (`descarga/sis_salud_db_20261105.dump`); hoy es martes y toca (§32).
+- **Comparación del sobre tras el refresco** para que los conteos cuadren a cero (§38).
+- **Backfills** tras el refresco: `completar_numero_certificado`, `completar_edad_defuncion`,
+  `completar_nacimiento_legacy`, `sembrar_registradores_legacy`.
+- **Codificación en lote** en la oficina (§41.6), ~2h50m.
+- **Rol por módulo** de los usuarios legacy en la oficina (§46).
+- **Sobre propio de SISV:** sigue bloqueado por el permiso de `INSERT` sobre `TEMP` (§39.6.7); no es
+  bloqueante porque el envío ya lo produce el legacy.
+- **Seguridad del legacy:** `REVOKE` del rol `DBA` y rotación de claves, pendientes de autorización.
