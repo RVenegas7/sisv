@@ -56,6 +56,19 @@ function numeroFila(f) {
   return f.numero_certificado || f.numero || "—"
 }
 
+// La API puede devolver la unidad como código del legacy («A», «D»…) o como
+// texto («ANIOS», «DIAS»…). Se rotula en minúscula para leer «21 años».
+const UNIDAD_EDAD = {
+  A: "años", M: "meses", D: "días", H: "horas",
+  ANIOS: "años", MESES: "meses", DIAS: "días", HORAS: "horas",
+}
+
+function edadFila(f) {
+  if (f.edad === null || f.edad === undefined || f.edad === "") return "—"
+  const u = f.edad_unidad || ""
+  return `${f.edad} ${UNIDAD_EDAD[u] || u}`.trim()
+}
+
 function etiquetaTipo(f) {
   return f.tipo_label || f.tipo
 }
@@ -117,12 +130,15 @@ export default function RegistroMMMN({ tipo = "MM" }) {
     }
   }, [meses, anio])
 
-  // Al cambiar de mes o de año la semana abierta deja de pertenecer a la tabla.
+  // Al cambiar de mes, de año o de indicador (MM ↔ MI) la semana abierta deja de
+  // pertenecer a la tabla. `tipo` importa: las dos pantallas comparten este
+  // componente, así que sin él el detalle abierto en MI seguiría visible en MM.
   useEffect(() => {
     setSemanaAbierta(null)
     setDetalle(null)
     setErrorDetalle("")
-  }, [mesSel, anio])
+    setFilaAbierta(null)
+  }, [mesSel, anio, tipo])
 
   // La ventana del certificado se cierra con Escape, como cualquier diálogo.
   useEffect(() => {
@@ -506,10 +522,10 @@ export default function RegistroMMMN({ tipo = "MM" }) {
                     {errorDetalle}
                   </div>
                 )}
-                {detalle && detalle.filas.length === 0 && (
+                {detalle && detalle.tipo === clave && detalle.filas.length === 0 && (
                   <p className="ayuda">La semana no tiene casos registrados para este indicador.</p>
                 )}
-                {detalle && detalle.filas.length > 0 && (
+                {detalle && detalle.tipo === clave && detalle.filas.length > 0 && (
                   <>
                     <table>
                       <thead>
@@ -520,6 +536,7 @@ export default function RegistroMMMN({ tipo = "MM" }) {
                           <th>Apellidos</th>
                           <th>Cédula</th>
                           <th>Fecha</th>
+                          <th>Edad</th>
                           <th>Centro</th>
                           <th>Acciones</th>
                         </tr>
@@ -540,6 +557,7 @@ export default function RegistroMMMN({ tipo = "MM" }) {
                             <td>{f.apellidos || "—"}</td>
                             <td>{f.cedula || "—"}</td>
                             <td>{f.fecha_evento ? f.fecha_evento.split("-").reverse().join("/") : "—"}</td>
+                            <td>{edadFila(f)}</td>
                             <td>{f.centro || "—"}</td>
                             <td className="acciones">
                               <button
@@ -560,7 +578,12 @@ export default function RegistroMMMN({ tipo = "MM" }) {
                       </tbody>
                     </table>
                     <p className="ayuda">
-                      {detalle.total.mi > 0 && (
+                      {esMM ? (
+                        <>
+                          MM {detalle.total.mm} y violentas {detalle.total.mv} (total{" "}
+                          {detalle.total.mm_mv}).{" "}
+                        </>
+                      ) : (
                         <>
                           MI {detalle.total.mi} (neonatal {detalle.total.mi_neonatal},
                           post-neonatal {detalle.total.mi_postneonatal}).{" "}
@@ -668,11 +691,7 @@ export default function RegistroMMMN({ tipo = "MM" }) {
                   </div>
                   <div>
                     <dt>Edad</dt>
-                    <dd>
-                      {filaAbierta.edad == null
-                        ? "—"
-                        : `${filaAbierta.edad} ${filaAbierta.edad_unidad || ""}`.trim()}
-                    </dd>
+                    <dd>{edadFila(filaAbierta)}</dd>
                   </div>
                   <div>
                     <dt>Centro</dt>

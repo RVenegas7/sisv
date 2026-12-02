@@ -1629,6 +1629,60 @@ class ReportesMMMNTests(SISVBase):
             {f["centro"] for f in det["filas"]}, {"Hospital Central de Barquisimeto"}
         )
 
+    def test_detalle_mm_entrega_la_edad_en_anios(self):
+        """La API rotula la unidad como «ANIOS», no con el código crudo del legacy."""
+        caso = {
+            "legacy_id": 997152827, "organizacion_id": self.org_hcb.pk,
+            "fecha": "2026-01-31", "nacionalidad": "V", "cedula": "",
+            "nombres": "Darianny", "apellidos": "Mendoza", "edad": 21,
+            "unidad_edad": "A", "sexo": 2, "residencia": "",
+            "residencia_ubicacion": "", "residencia_pais": None,
+        }
+        self.login(self.u_admin)
+        with patch("registros.views.muerte_materna_detalle", return_value=[caso]):
+            det = self.client.get(
+                self._detalle("2026-01-25", "2026-01-31", "MM")).json()["data"]
+        self.assertEqual(det["mm_fuente"], "REGISTRO_INVESTIGACION")
+        self.assertEqual([f["tipo"] for f in det["filas"]], ["MM"])
+        fila = det["filas"][0]
+        self.assertEqual((fila["edad"], fila["edad_unidad"]), (21, "ANIOS"))
+
+    def test_servicio_mm_normaliza_la_unidad_sucia_a_anios(self):
+        """§21.4: `RENGLON_CASOSMM` trae D/M/H con edades de 15 a 49; se informa en años.
+
+        El caso «21 D» de la semana 4/2026 es una mujer de 21 años, no un bebé de
+        21 días: el formulario legacy arrastra la unidad de otro campo. La unidad
+        se normaliza en la fuente, para todos los consumidores.
+        """
+        from registros.services import muerte_materna_detalle
+
+        class _Cursor:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, *args):
+                pass
+
+            def fetchall(self):
+                return [(
+                    997152827, date(2026, 1, 31), 123, "V", "", "Darianny",
+                    "Mendoza", 21, "D", 2, 0, "", "",
+                )]
+
+        class _Conexion:
+            def cursor(self):
+                return _Cursor()
+
+        with patch("registros.services.connection", _Conexion()), \
+                patch("registros.services._resolver_organizaciones",
+                      return_value={123: self.org_hcb.pk}):
+            detalle = muerte_materna_detalle(date(2026, 1, 25), date(2026, 1, 31))
+        self.assertEqual(len(detalle), 1)
+        self.assertEqual(detalle[0]["unidad_edad"], "A")
+
     def test_detalle_semana_sin_casos(self):
         self.login(self.u_admin)
         det = self.client.get(self._detalle("2023-02-12", "2023-02-18")).json()["data"]

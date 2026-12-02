@@ -1870,6 +1870,12 @@ entre personas distintas; y qué son las 703 filas sin `UNIDAD_EDAD`. Sin identi
 puede cruzar `CASOS_MMI` con `CERTIFICADO` uno a uno, pero **para contar MM no hace falta**: el
 conteo no requiere cruzar identidades.
 
+**Unidad de edad sucia (02/12/2026).** `UNIDAD_EDAD` tampoco es fiable en `RENGLON_CASOSMM`: 49 de
+749 casos traen `D`/`M`/`H` con edades de 15 a 49 (p. ej. «21 D» para una mujer de 21 años). Todo
+caso de esa tabla es una mujer en edad reproductiva, así que `muerte_materna_detalle` informa
+siempre `unidad_edad = "A"` y la API la rotula «ANIOS». Sin eso, el detalle semanal mostraba «21 D»
+y parecía un caso de mortalidad infantil.
+
 ### 21.5 Lo que se descartó
 
 La idea de reclasificar MM/MN **por causa CIE** (§20) sigue descartada y ahora se sabe por qué además:

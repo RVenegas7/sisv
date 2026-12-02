@@ -1794,6 +1794,9 @@ TIPOS_DETALLE = {
 
 _ORDEN_TIPO_DETALLE = {"MI_NEONATAL": 0, "MI_POSTNEONATAL": 1, "MM": 2, "VIOLENTA": 3}
 
+# Códigos de unidad de edad del legacy → texto que muestra la pantalla.
+_UNIDAD_EDAD_TEXTO = {"A": "ANIOS", "M": "MESES", "D": "DIAS", "H": "HORAS"}
+
 
 class ReportesMMMNDetalleView(APIView):
     """Qué certificados (y casos) componen una semana del reporte MM / MI.
@@ -1864,7 +1867,11 @@ class ReportesMMMNDetalleView(APIView):
             "fecha_evento": caso["fecha"],
             "dias_vida": None,
             "edad": caso["edad"],
-            "edad_unidad": caso["unidad_edad"],
+            # El servicio ya normaliza a años («A»); el mapa cubre cualquier
+            # fuente heredada que aún devuelva el código crudo del legacy.
+            "edad_unidad": _UNIDAD_EDAD_TEXTO.get(
+                (caso["unidad_edad"] or "").upper(), caso["unidad_edad"] or ""
+            ),
             "centro": centro,
             "centro_id": caso["organizacion_id"],
             "origen": "REGISTRO_INVESTIGACION",

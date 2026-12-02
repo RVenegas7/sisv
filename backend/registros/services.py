@@ -160,7 +160,12 @@ def muerte_materna_detalle(fecha_desde, fecha_hasta, organizaciones=None):
             "nombres": (nombres or "").strip(),
             "apellidos": (apellidos or "").strip(),
             "edad": int(edad) if edad not in (None, "") else None,
-            "unidad_edad": (unidad or "").strip(),
+            # La unidad del registro MM no es fiable: 49 de las 749 filas traen
+            # D/M/H con edades de 15 a 49 (p. ej. «21 D» para una mujer de 21
+            # años), porque el formulario legacy arrastra la unidad de otro
+            # campo. Todo caso de RENGLON_CASOSMM es una mujer en edad
+            # reproductiva (§21.4), así que se informa siempre en años.
+            "unidad_edad": "A",
             "sexo": int(sexo) if sexo not in (None, "") else None,
             "residencia": (residencia or "").strip(),
             "residencia_ubicacion": (ubicacion or "").strip(),
