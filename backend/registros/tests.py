@@ -1474,17 +1474,27 @@ class ReportesMMMNTests(SISVBase):
         )
 
     def test_semanas_por_mes_y_corte_del_domingo(self):
-        """La semana pertenece al mes de su domingo; el total mensual sí cuadra al año."""
-        # 2023-03-01 es miércoles: su domingo (26/02) cae en febrero.
+        """Cada mes cuenta solo los días de sus semanas: la suma cuadra con el mes."""
+        # 2023-03-01 es miércoles: su semana empieza el domingo 26/02 (febrero).
         self._def("MM-FEB", date(2023, 3, 1), embarazo=True)
-        # 2023-03-31 es viernes: su domingo (26/03) cae en marzo.
+        # 2023-03-31 es viernes: su semana empieza el domingo 26/03 (marzo).
         self._def("MM-MAR", date(2023, 3, 31), embarazo=True)
         self.login(self.u_admin)
         d = self.client.get(self._url(anio=2023)).json()["data"]
         meses = {m["mes"]: m for m in d["meses"]}
         self.assertEqual(meses[3]["mm"], 2)
-        self.assertEqual(sum(s["mm"] for s in meses[3]["semanas"]), 1)
-        self.assertEqual(sum(s["mm"] for s in meses[2]["semanas"]), 1)
+        self.assertEqual(sum(s["mm"] for s in meses[3]["semanas"]), 2)
+        # Febrero lista la misma semana, pero recortada a sus días: sin casos.
+        self.assertEqual(meses[2]["mm"], 0)
+        self.assertEqual(sum(s["mm"] for s in meses[2]["semanas"]), 0)
+        en_febrero = next(s for s in meses[2]["semanas"] if s["desde"] == "2023-02-26")
+        en_marzo = next(s for s in meses[3]["semanas"] if s["desde"] == "2023-02-26")
+        self.assertEqual((en_febrero["mm"], en_marzo["mm"]), (0, 1))
+        self.assertEqual((en_febrero["detalle_desde"], en_febrero["detalle_hasta"]),
+                         ("2023-02-26", "2023-02-28"))
+        self.assertEqual((en_marzo["detalle_desde"], en_marzo["detalle_hasta"]),
+                         ("2023-03-01", "2023-03-04"))
+        self.assertTrue(en_febrero["parcial"] and en_marzo["parcial"])
         for m in (2, 3):
             for s in meses[m]["semanas"]:
                 desde = date.fromisoformat(s["desde"])
@@ -1492,10 +1502,49 @@ class ReportesMMMNTests(SISVBase):
                 self.assertEqual(desde.weekday(), 6)   # domingo
                 self.assertEqual(hasta.weekday(), 5)   # sábado
                 self.assertEqual((hasta - desde).days, 6)
-        # Año epidemiológico 2023 completo: 52 semanas, y las semanas suman el total.
-        self.assertEqual(sum(len(m["semanas"]) for m in d["meses"]), 52)
+                # El rango del detalle siempre cae dentro del mes que lo lista.
+                self.assertGreaterEqual(s["detalle_desde"], f"2023-{m:02d}-01")
+                self.assertLessEqual(s["detalle_hasta"], s["hasta"])
+        # La suma de las semanas de cada mes es el total del mes (MM, violentas y MI).
+        for m in d["meses"]:
+            self.assertEqual(sum(s["mm"] for s in m["semanas"]), m["mm"])
+            self.assertEqual(sum(s["mv"] for s in m["semanas"]), m["mv"])
+            self.assertEqual(sum(s["mi"] for s in m["semanas"]), m["mi"])
+        # Año epidemiológico 2023 completo: 52 semanas únicas (algunas, en dos meses).
+        unicas = {(s["anio"], s["semana"]) for m in d["meses"] for s in m["semanas"]}
+        self.assertEqual(len(unicas), 52)
+        self.assertGreaterEqual(sum(len(m["semanas"]) for m in d["meses"]), 52)
         self.assertEqual(
             sum(s["mm"] for m in d["meses"] for s in m["semanas"]), d["total"]["mm"])
+
+    def test_mes_cuenta_solo_sus_dias_y_el_detalle_cuadra(self):
+        """Junio 2026: 5 MM, aunque 2 caigan en la semana que empieza el 31/05."""
+        self._def("MM-01", date(2026, 6, 1), embarazo=True, numero_certificado="8001")
+        self._def("MM-04", date(2026, 6, 4), embarazo=True, numero_certificado="8002")
+        self._def("MM-27", date(2026, 6, 27), embarazo=True, numero_certificado="8003")
+        self._def("MM-28", date(2026, 6, 28), embarazo=True, numero_certificado="8004")
+        self._def("MM-30", date(2026, 6, 30), embarazo=True, numero_certificado="8005")
+        self.login(self.u_admin)
+        d = self.client.get(self._url(anio=2026)).json()["data"]
+        meses = {m["mes"]: m for m in d["meses"]}
+        junio, mayo = meses[6], meses[5]
+        self.assertEqual(junio["mm"], 5)
+        self.assertEqual(sum(s["mm"] for s in junio["semanas"]), 5)
+        self.assertEqual(sum(s["mm"] for s in mayo["semanas"]), mayo["mm"])
+        # La semana del 31/05 se lista en los dos meses, cada uno con su parte.
+        en_mayo = next(s for s in mayo["semanas"] if s["desde"] == "2026-05-31")
+        en_junio = next(s for s in junio["semanas"] if s["desde"] == "2026-05-31")
+        self.assertEqual((en_mayo["mm"], en_junio["mm"]), (0, 2))
+        self.assertEqual((en_junio["detalle_desde"], en_junio["detalle_hasta"]),
+                         ("2026-06-01", "2026-06-06"))
+        self.assertTrue(en_junio["parcial"])
+        # El «Ver certificados (N)» de la fila lista exactamente esos N casos.
+        det = self.client.get(
+            self._detalle(en_junio["detalle_desde"], en_junio["detalle_hasta"], "MM")
+        ).json()["data"]
+        self.assertEqual(len(det["filas"]), en_junio["mm"])
+        self.assertEqual(
+            {f["numero_certificado"] for f in det["filas"]}, {"8001", "8002"})
 
     def test_semanas_no_muestran_semanas_futuras(self):
         hoy = date.today()

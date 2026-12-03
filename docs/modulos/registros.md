@@ -88,9 +88,12 @@ mortalidad infantil porque hay certificados con la fecha mal (el 4957244 la trae
 - Pantallas `/registros/mm` y `/registros/mi` (`RegistroMMMN.jsx`; `/registros/mn` es alias
   heredado) sobre un solo endpoint
   **`GET /api/registros/reportes/mm-mi-mensual/?anio=`** (`ReportesMMMNView`, alias
-  `mm-mn-mensual/`): devuelve los doce meses con ceros y, dentro de cada mes, la cascada de semanas
-  epidemiológicas que empiezan en él (la semana va de domingo a sábado y se asigna al mes de su
-  domingo; por eso la suma de semanas puede diferir del total mensual, que es calendario).
+  `mm-mn-mensual/`): devuelve los doce meses con ceros y, dentro de cada mes, la cascada de
+  semanas epidemiológicas que **tocan** ese mes, contando en cada fila solo los días de ese mes
+  (la semana va de domingo a sábado y puede cruzar el cambio de mes: la del 28/06 al 04/07 se
+  lista en junio con el 28, 29 y 30 y en julio con el 1 al 4). Así la suma de las semanas de cada
+  mes es **exactamente** el total mensual, y cada fila trae `detalle_desde`/`detalle_hasta` (el
+  rango recortado, `parcial: true`) que es el que usa «Ver certificados (N)» para cuadrar 1:1.
 - **Muertes violentas:** las fichas `LEGACY-VIOLENTA` (`M_VIOLENTA`, 12.409 casos, 87 % hombres) van
   en columna aparte (`mv`) y se suman en `mm_mv` («Total MM + violentas»). Definición elegida:
   todas las del registro legacy, no solo mujeres ni edad fértil. Límites que la pantalla avisa: el

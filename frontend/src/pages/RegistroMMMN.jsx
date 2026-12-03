@@ -52,6 +52,28 @@ function rangoSemana(s) {
   return `${d(s.desde)} – ${d(s.hasta)}`
 }
 
+// Rango que se le pasa al detalle: la semana recortada al mes que se está viendo.
+function rangoDetalle(s) {
+  return {
+    desde: s.detalle_desde || s.desde,
+    hasta: s.detalle_hasta || s.hasta,
+  }
+}
+
+function rangoDelMesTexto(s) {
+  const { desde, hasta } = rangoDetalle(s)
+  const d = (iso) => {
+    const [a, mes, dia] = iso.split("-")
+    return `${dia}/${mes}`
+  }
+  return `${d(desde)} – ${d(hasta)}`
+}
+
+function rangoDelMes(s) {
+  if (!s.parcial) return ""
+  return `del mes: ${rangoDelMesTexto(s)}`
+}
+
 function numeroFila(f) {
   return f.numero_certificado || f.numero || "—"
 }
@@ -165,11 +187,12 @@ export default function RegistroMMMN({ tipo = "MM" }) {
     setDetalle(null)
     setErrorDetalle("")
     setCargandoDetalle(true)
+    const { desde, hasta } = rangoDetalle(s)
     try {
       setDetalle(
         await reportesMMMNDetalle({
-          desde: s.desde,
-          hasta: s.hasta,
+          desde,
+          hasta,
           tipo: esMM ? "MM" : "MI",
         })
       )
@@ -439,7 +462,12 @@ export default function RegistroMMMN({ tipo = "MM" }) {
                         className={abierta ? "fila-activa" : undefined}
                       >
                         <td>Semana {s.semana}</td>
-                        <td>{rangoSemana(s)}</td>
+                        <td>
+                          {rangoSemana(s)}
+                          {s.parcial && (
+                            <span className="ref-secundaria">{rangoDelMes(s)}</span>
+                          )}
+                        </td>
                         {esMM ? (
                           <>
                             <td className="celda-total">{s.mm}</td>
@@ -510,7 +538,11 @@ export default function RegistroMMMN({ tipo = "MM" }) {
               <div className="detalle-semana">
                 <div className="cabecera-lista">
                   <h3>
-                    Certificados de la semana {semanaAbierta.semana} ({rangoSemana(semanaAbierta)})
+                    Certificados de la semana {semanaAbierta.semana} (
+                    {semanaAbierta.parcial
+                      ? rangoDelMesTexto(semanaAbierta)
+                      : rangoSemana(semanaAbierta)}
+                    )
                   </h3>
                   <button type="button" className="btn-mini" onClick={cerrarSemana}>
                     Cerrar
@@ -599,10 +631,11 @@ export default function RegistroMMMN({ tipo = "MM" }) {
             )}
 
             <p className="ayuda">
-              La semana epidemiológica va de domingo a sábado y pertenece al mes donde
-              <strong> empieza</strong> (su domingo). Como puede cruzar el cambio de mes, la suma
-              de las semanas puede diferir en unos pocos casos del total mensual, que es por mes
-              calendario; el año completo sí cuadra.
+              La semana epidemiológica va de domingo a sábado y puede cruzar el cambio de mes.
+              Cada mes lista las semanas que lo tocan y cuenta <strong>solo los días de ese mes</strong>:
+              la semana del 28/06 al 04/07 aparece en junio con los días 28, 29 y 30 y en julio con
+              el 1 al 4. Por eso la suma de las semanas de un mes coincide exactamente con su total
+              mensual, que también es por fecha del caso.
             </p>
             <p className="ayuda">
               Se listan todas las semanas que ya empezaron en el mes; una semana en cero

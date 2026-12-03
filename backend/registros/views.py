@@ -2,6 +2,7 @@ import csv
 import io
 import re
 import unicodedata
+from calendar import monthrange
 from collections import Counter
 from datetime import date, timedelta
 from statistics import median
@@ -1650,10 +1651,13 @@ class ReportesMMMNView(APIView):
     de `fecha_evento - fecha_nacimiento`: hay certificados con `FECHA_N` mal (el
     4957244, de 20 minutos de vida, la trae un año antes) que si no se perderían.
 
-    **Semanas:** cada semana se asigna al mes de su domingo. La semana va de domingo
-    a sábado y puede cruzar el cambio de mes, así que la suma de las semanas de un mes
-    puede diferir en unos pocos casos del total mensual (que es por mes calendario);
-    la pantalla lo advierte.
+    **Semanas:** cada mes lista las semanas que **tocan** el mes y cada fila cuenta
+    solo los días de ese mes. La semana va de domingo a sábado y puede cruzar el
+    cambio de mes: la del 28/06 al 04/07 aparece en junio (28, 29 y 30) y en julio
+    (1 a 4), con su parte en cada uno. Así la suma de las semanas de un mes es
+    **exactamente** su total mensual —la oficina coteja las dos columnas— y cada fila
+    devuelve en `detalle_desde`/`detalle_hasta` el rango recortado al mes, que es el
+    que se le pasa al detalle para que el listado cuadre uno a uno.
     """
 
     def get(self, request):
@@ -1665,6 +1669,9 @@ class ReportesMMMNView(APIView):
         )
 
         # --- MI (<1 año), por mes calendario y por semana de su domingo ---
+        # La clave de los contadores semanales es (mes, domingo): la fila de una semana
+        # dentro de un mes cuenta solo los días de ese mes, para que la suma de las
+        # semanas cuadre con el total mensual (ver el docstring de la clase).
         mi, mi_neo, mi_post = Counter(), Counter(), Counter()
         mi_sem, mi_neo_sem, mi_post_sem = Counter(), Counter(), Counter()
         for fecha_evento, fecha_nacimiento, edad, unidad in qs_def.values_list(
@@ -1676,15 +1683,15 @@ class ReportesMMMNView(APIView):
             if dias is None or dias > 364:
                 continue
             mes = fecha_evento.month
-            domingo = _domingo_de(fecha_evento)
+            clave = (mes, _domingo_de(fecha_evento))
             mi[mes] += 1
-            mi_sem[domingo] += 1
+            mi_sem[clave] += 1
             if dias <= 30:
                 mi_neo[mes] += 1
-                mi_neo_sem[domingo] += 1
+                mi_neo_sem[clave] += 1
             else:
                 mi_post[mes] += 1
-                mi_post_sem[domingo] += 1
+                mi_post_sem[clave] += 1
 
         # --- MM: registro de investigación, con el certificado como respaldo ---
         certificadas = [
@@ -1706,7 +1713,7 @@ class ReportesMMMNView(APIView):
         mm, mm_sem = Counter(), Counter()
         for fecha in fechas_mm:
             mm[fecha.month] += 1
-            mm_sem[_domingo_de(fecha)] += 1
+            mm_sem[(fecha.month, _domingo_de(fecha))] += 1
 
         # --- Violentas del registro MMI del legacy ---
         violentas, violentas_sem = Counter(), Counter()
@@ -1721,33 +1728,43 @@ class ReportesMMMNView(APIView):
         ):
             if fecha_evento:
                 violentas[fecha_evento.month] += 1
-                violentas_sem[_domingo_de(fecha_evento)] += 1
+                violentas_sem[(fecha_evento.month, _domingo_de(fecha_evento))] += 1
 
         # Semanas del año: se generan del calendario (no solo las que tienen casos) y
-        # se reparten al mes de su domingo. Se cortan en la última que ya empezó, para
-        # no mostrar como «0 casos» una semana que todavía no ha ocurrido.
+        # se reparten al mes recortadas a sus días. Se cortan en la última que ya
+        # empezó, para no mostrar como «0 casos» una semana que todavía no ha ocurrido.
         tope = min(hasta, date.today())
 
         def semanas_de(mes):
             filas = []
             primero = date(anio, mes, 1)
-            domingo = primero + timedelta(days=(6 - primero.weekday()) % 7)
-            while domingo.month == mes and domingo <= tope:
+            ultimo = date(anio, mes, monthrange(anio, mes)[1])
+            # El domingo de la semana que contiene el día 1: puede caer en el mes
+            # anterior, y esa fila lleva solo los días del día 1 en adelante.
+            domingo = _domingo_de(primero)
+            while domingo <= ultimo:
                 anio_epi, semana, inicio, fin = _semana_de(domingo)
-                filas.append(
-                    {
-                        "anio": anio_epi,
-                        "semana": semana,
-                        "desde": inicio.isoformat(),
-                        "hasta": fin.isoformat(),
-                        "mm": mm_sem.get(domingo, 0),
-                        "mv": violentas_sem.get(domingo, 0),
-                        "mm_mv": mm_sem.get(domingo, 0) + violentas_sem.get(domingo, 0),
-                        "mi": mi_sem.get(domingo, 0),
-                        "mi_neonatal": mi_neo_sem.get(domingo, 0),
-                        "mi_postneonatal": mi_post_sem.get(domingo, 0),
-                    }
-                )
+                desde_mes = max(inicio, primero, desde)
+                hasta_mes = min(fin, ultimo, hasta)
+                clave = (mes, domingo)
+                if desde_mes <= hasta_mes and desde_mes <= tope:
+                    filas.append(
+                        {
+                            "anio": anio_epi,
+                            "semana": semana,
+                            "desde": inicio.isoformat(),
+                            "hasta": fin.isoformat(),
+                            "detalle_desde": desde_mes.isoformat(),
+                            "detalle_hasta": hasta_mes.isoformat(),
+                            "parcial": desde_mes != inicio or hasta_mes != fin,
+                            "mm": mm_sem.get(clave, 0),
+                            "mv": violentas_sem.get(clave, 0),
+                            "mm_mv": mm_sem.get(clave, 0) + violentas_sem.get(clave, 0),
+                            "mi": mi_sem.get(clave, 0),
+                            "mi_neonatal": mi_neo_sem.get(clave, 0),
+                            "mi_postneonatal": mi_post_sem.get(clave, 0),
+                        }
+                    )
                 domingo += timedelta(days=7)
             return filas
 

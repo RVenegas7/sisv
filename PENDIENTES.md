@@ -5368,3 +5368,54 @@ Archivados en la estación de oficina, `/home/informatica/Documentos/puente/`:
 - **Sobre propio de SISV:** sigue bloqueado por el permiso de `INSERT` sobre `TEMP` (§39.6.7); no es
   bloqueante porque el envío ya lo produce el legacy.
 - **Seguridad del legacy:** `REVOKE` del rol `DBA` y rotación de claves, pendientes de autorización.
+
+## 51. [HECHO 03/12/2026] MM/MI: el mes y sus semanas cuadran; y qué guarda el Oracle de las fechas
+
+### 51.1 El total del mes no cuadraba con la suma de sus semanas
+
+**Síntoma reportado en la oficina:** junio de 2026 mostraba **5** MM en el listado de meses y **3**
+al abrir el detalle de las semanas; mayo mostraba 2 en el mes y sus semanas sumaban 4.
+
+**Causa:** la cascada semanal contaba la semana **completa** y la colgaba del mes de su domingo. Los
+5 MM de junio son el 1, 4, 27, 28 y 30; los dos primeros caen en la semana del **31/05 al 06/06**, que
+se listaba entera bajo mayo. El año cuadraba (18), pero una fila de mayo afirmaba «2 MM» ocurridos en
+junio. MI tenía el mismo defecto (junio: 40 en el mes, 35 en las semanas).
+
+**Corrección (`ReportesMMMNView`):** los contadores semanales pasan a estar indexados por
+`(mes, domingo)` y cada mes lista **las semanas que lo tocan** (incluida la que empieza en el mes
+anterior), contando **solo los días de ese mes**. Cada fila devuelve además
+`detalle_desde`/`detalle_hasta` (rango recortado) y `parcial`; el frontend usa ese rango en
+«Ver certificados (N)», así que el listado cuadra **1:1** con el número de la tabla. La misma semana
+aparece en los dos meses que toca, cada uno con su parte (junio: 2; mayo: 0 en la semana del 31/05).
+
+**Resultado con la base del 02/12/2026:** los doce meses suman exacto en MM y en MI (junio MM 5 = 2+0+0+1+2;
+junio MI 40 = 7+8+10+11+4), los totales del año no cambian (MM 18, MI 371) y el detalle del 01–06/06
+devuelve los 2 casos de esa parte de la semana. Se actualizaron `ReportesMMMNTests` (nuevo
+`test_mes_cuenta_solo_sus_dias_y_el_detalle_cuadra`, el corte del domingo pasa a comprobar el recorte)
+y los textos de `/registros/mm` y `/registros/mi`. Suite backend **441 OK**, frontend **28 OK**.
+
+### 51.2 «28/92/026»: el Oracle guarda bien la fecha; el defecto es la máscara del cliente legacy
+
+La oficina ve en el legacy la fecha **28/09/2026** como **28/92/026**. Verificado en el espejo (copia
+`imp` fiel del Oracle):
+
+- **Todas** las columnas de fecha de `sismai`, `inbdlar1`, `historico` y `legacy` son `DATE`/`TIMESTAMP`;
+  no hay ninguna columna de texto con fechas (solo `TEXTO_FECHA` de las tablas de monitoreo).
+- El 28/09/2026 se guarda como `2026-09-28 00:00:00`; `to_char(…,'DD/MM/YYYY')` da `28/09/2026`.
+- El texto `28/92/026` es exactamente lo que produce una **máscara de 9 caracteres con año de 3
+  dígitos** (`00/00/000`) al recibir la cadena **sin ceros** `28/9/2026`: el separador de más se
+  descarta y los dígitos se corren. Es presentación/captura del cliente, no almacenamiento.
+
+**Hallazgo real en los datos:** esa misma lógica de año de 3 dígitos sí corrompió al capturar unos
+pocos certificados, y quedaron así en el Oracle:
+
+| Tabla.columna | Filas | Valores |
+|---|---|---|
+| `CERTIFICADO."FECHA_N"` | 31 | años `0912`–`0988` con edades declaradas de 102–109 (perdieron el «1»: 1912→0912) y un `1890` con edad 9 |
+| `CERTIFICADO."FECHAEXPE"` | 7 | años `2099`, `2201`, `2209` |
+| `CERTIFICADO."FECHA_M"` | 7 | `1900-01-01` (placeholder) |
+| `CERTNACIMIENTO."FECHACERTIFICADO"` | 4 | anteriores a 1900 |
+| `NAC_RNACIDO`, `CASOS_MMI` | 0 | limpios |
+
+SISV no se ve afectado en la clasificación porque **la edad declarada manda sobre `FECHA_N`** (§44);
+los 31 certificados se pueden depurar cuando la oficina confirme que esos nacimientos son de 1912-1988.

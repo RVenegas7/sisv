@@ -30,8 +30,9 @@ Estas reglas están implementadas en código y en reportes. Cambiarlas cambia ci
 - 2025 tiene **53** semanas; 2026 tiene **52**.
 - El filtro por año es un **rango de fechas** (`registros/views.py::_filtro_anio`), no
   `fecha_evento__year`. `exportar_rutalara --semana` acepta `AAAA-N`.
-- En los reportes mensuales, la semana se asigna al mes de su **domingo** (por eso la suma de
-  semanas puede diferir del total del mes, que es calendario; el año sí cuadra).
+- En los reportes mensuales, la semana **se recorta al mes**: cada mes lista las semanas que lo
+  tocan y cada fila cuenta solo los días de ese mes (por eso la suma de semanas es exactamente el
+  total del mes, que es por fecha del caso; un caso de la frontera no se cuenta dos veces).
 - `vigilancia.services.semana_epidemiologica` y `rango_semana` son las funciones de referencia.
 
 ## Cobertura y datos incompletos
