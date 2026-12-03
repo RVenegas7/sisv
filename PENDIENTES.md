@@ -5419,3 +5419,96 @@ pocos certificados, y quedaron así en el Oracle:
 
 SISV no se ve afectado en la clasificación porque **la edad declarada manda sobre `FECHA_N`** (§44);
 los 31 certificados se pueden depurar cuando la oficina confirme que esos nacimientos son de 1912-1988.
+
+## 52. [PENDIENTE 04/12/2026] Codificación legacy: los códigos ya están en el espejo; el ETL no los lee
+
+**Origen:** revisión de `codificacion.jpg` (pantalla del Certificado de Defunción del «Modelo Nuevo»)
+y validación contra el espejo del **03/12/2026**. La propuesta queda anotada para ejecutar el
+**04/12/2026**.
+
+### 52.1 Dónde está la codificación (validado)
+
+| Dato | Campo en el espejo `sismai` | Campo en SISV | ¿Se importa hoy? |
+|---|---|---|---|
+| Causa básica CIE-10 | `CERTIFICADO."HCAUSABASICA"` → FK a `sismai."CIE10"."SEQ_ID_ACTUAL"` | `registros_defuncion.cie10_id` + `cie10_legacy` | Sí, solo ≤2021 |
+| Causas/antecedentes CIE-10 | `CAUSA_M."HCIE10"` (filas `ORDENLISTA` a/b/c/d) | no hay campo por fila; solo texto | **No** |
+| Estados mórbidos (hasta 2015) | `CAUSA_MORBOSAS."HCIE10"` (7.401 filas, todas con código) | — | **No** |
+| CIE-11 por causa (modelo nuevo) | `CAUSA_MMEDICO."CAUSA3"` (espacio = punto: `BA00 Z` → `BA00.Z`) | `cie11_id` | **No** |
+| Causa básica CIE-11 | `CAUSA_MMEDICO."INTERVALO"` de la fila `a` | `cie11_id` | **No** |
+| Texto del médico | `CAUSA_MMEDICO."CAUSA1"/"CAUSA2"` y `CAUSA_M."DESENFERMEDAD"` | `causa_directa`, `causa_primera_parte`, … | **Casi no** |
+| Código CIE-10 de fichas MM/MI | `RENGLON_CASOSMM/MI."HCAUSABAS_CIE10"` y `"HCAUSA_CIE10"` | `registros_fichavigilancia.cie10_id` | **No** |
+
+- `CODIF_CIE10` (498 filas) **no** es la codificación de cada certificado: es la tabla puente
+  `HCIE10 ↔ HCODIFICADOR` (qué códigos puede usar cada codificador).
+- `sismai."CIE10"` tiene **16.664** códigos, todos con forma CIE-10; **no** contiene los CIE-11 de
+  `CAUSA3`. Los catálogos nuevos: `catalogos_cie10` 14.362, `catalogos_cie11` 37.211 y
+  `catalogos_mapeocie` 11.879.
+- El `INTERVALO` de la fila `a` guarda la **causa básica CIE-11** (coincide con el `CAUSA3` de otra
+  fila en 10.888 de 54.504 casos; en el resto es un código derivado que no está como fila).
+
+### 52.2 Números del 03/12/2026
+
+**Defunciones:** 193.679 · 141.491 con CIE-10 (todas ≤2021) · **153 con CIE-11** ·
+**52.434 pendientes** (643 CIE-10 y 51.791 CIE-11, casi todas 2022–2026).
+
+De los 52.434 pendientes:
+
+| Situación | Casos |
+|---|---|
+| Con `HCAUSABASICA` (CIE-10) | 253 |
+| Con `CAUSA_M."HCIE10"` | 33 |
+| Con texto en `CAUSA_MMEDICO` | 51.787 |
+| Con algún `CAUSA3` que resuelve en `catalogos_cie11` | **49.346** |
+| Con `INTERVALO` de la fila `a` no vacío | 51.654 |
+| … de esos, resuelve contra `catalogos_cie11` | **37.275** |
+| Sin ningún código utilizable | **1.860** |
+
+**Fichas:** 23.268 (10.859 `CASOS_MMI` + 12.409 `M_VIOLENTA`), **0 con CIE y 0 marcadas
+pendientes**. En el legacy: 10.857 fichas MM/MI tienen renglón, **9.886 con causa básica CIE-10**
+(9.282 resuelven contra `catalogos_cie10`) y 10.857 con causa; solo 2 sin código. Las 12.409
+violentas no tienen código (solo `DESCRIPCIONSUCESO`). Las fichas quedaron todas con
+`version_cie=CIE11` por el valor por defecto, aunque **19.694 son anteriores al corte de 2022**.
+
+**Defunciones de `lara_2019_2020`:** 414 pendientes sin ningún código legacy.
+
+### 52.3 Propuesta para ejecutar el 04/12/2026
+
+Comando nuevo `importar_codificacion_legacy` (nombre tentativo), **dry-run por defecto**,
+`--ejecutar`, `--modelo defunciones|fichas|todas`, `--limite`, `--csv`:
+
+1. **Defunciones 2022+:** leer `CAUSA_MMEDICO` (causa básica = `INTERVALO` de la fila `a`;
+   antecedentes = `CAUSA3` por fila), normalizar (`espacio → punto`, separar `&` y `/`) y resolver
+   contra `catalogos_cie11`. Escribir **solo `sugerencia_codigo`/`sugerencia_titulo`/
+   `sugerencia_origen`/`sugerencia_json`/`sugerencia_en`** (origen `LEGACY`), como
+   `proponer_codificacion`: la bandeja y la confirmación humana no se tocan.
+2. **Defunciones ≤2021:** completar la sugerencia desde `CAUSA_M."HCIE10"` cuando falte
+   `HCAUSABASICA` (33 certificados) y desde `CAUSA_MORBOSAS` si se decide.
+3. **Fichas MM/MI:** corregir `version_cie` por `fecha_evento`; para las pre-2022 escribir
+   `cie10_legacy` + `cie10` desde `RENGLON_CASOSMM/MI."HCAUSABAS_CIE10"`; para las post-2022
+   proponer CIE-11 vía `MapeoCIE` y dejar `codificacion_pendiente=True`. Las violentas quedan
+   pendientes solo si la oficina confirma que requieren código.
+4. **No escribir nunca** `codificado_por`/`codificado_en`: la confirmación sigue siendo humana
+   (§28). Con `--aplicar` (decisión aparte) se escribirían `cie11`/`cie10` y
+   `RegistroConCIE.save()` limpiaría `codificacion_pendiente`, sacando el registro de la bandeja.
+
+### 52.4 Riesgos y decisiones
+
+- **Calidad:** los códigos CIE-11 del legacy traen formatos sucios (`BA00 Z`, `CA40.Z&XB22`,
+  `5A11/BA41.Z`, y hasta `1.HORA`/`24.HORAS`, que no son códigos). En una muestra de 20.000 filas,
+  el título del código solo comparte una palabra con el texto en ~46% (abreviaturas como «HTA»
+  explican parte). **No confirmar en bloque**: por eso el paso 1 deja sugerencias, no códigos.
+- **CIE-10 de fichas:** 604 de los 9.886 códigos no resuelven contra `catalogos_cie10` (el catálogo
+  nuevo es menor que el legacy: 14.362 vs 16.664); se conservan en `cie10_legacy` y se reportan.
+- **1.860 defunciones sin código** y **414 de `lara_2019_2020`**: quedan en la cola para revisión
+  manual; el comando debe listarlas en el CSV.
+- **Fichas violentas:** no hay código en el legacy; si se marcan pendientes, la bandeja sube en
+  12.409 registros. Decidir con la oficina antes de activarlo.
+
+### 52.5 Verificación
+
+- Dry-run: conteos antes/después, CSV con `registro`, `texto`, `código legacy`, `código resuelto`,
+  `título`, `motivo` (sin código / no resuelve / formato).
+- `--ejecutar`: comprobar que **no** cambian `codificado_por`/`codificado_en` y que la bandeja sigue
+  mostrando los mismos pendientes (solo aparecen sugerencias).
+- Muestra manual de 20 certificados y 20 fichas contra el legacy antes de dar por cerrado.
+- Suite backend y frontend sin cambios de comportamiento.
