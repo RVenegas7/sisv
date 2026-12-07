@@ -5419,3 +5419,91 @@ pocos certificados, y quedaron así en el Oracle:
 
 SISV no se ve afectado en la clasificación porque **la edad declarada manda sobre `FECHA_N`** (§44);
 los 31 certificados se pueden depurar cuando la oficina confirme que esos nacimientos son de 1912-1988.
+
+## 52. [ANÁLISIS 06/12/2026 — verificar en la oficina 07/12] La CIE-11 del legacy: dónde está, cómo está escrita y qué falta
+
+La oficina informó que, por acuerdo con el nivel central, la CIE-11 se está **codificando en el mismo
+campo que la CIE-10** porque el legacy no tiene CIE-11. Se revisó contra el espejo del 02/12/2026 y
+contra el catálogo `catalogos_cie11` de SISV (37.211 códigos, release 2026-01).
+
+### 52.1 Dónde vive el código
+
+- **`sismai.CAUSA_MMEDICO.CAUSA2` / `CAUSA3`**: texto libre con el código CIE-11 de cada línea de la
+  cadena (a, b, c, d; en algunos certificados 1, 2, 3). `CAUSA1` sigue siendo la descripción y a
+  veces lleva el código pegado al final.
+- El catálogo `sismai.CIE10` **solo tiene CIE-10** (16.664 filas, ninguna con forma CIE-11) y
+  `CERTIFICADO.HCAUSABASICA` **deja de llenarse en 2022** (158 certificados en 2026, 159 en 2025, un
+  puñado en 2022-2024): desde 2022 la básica ya no se marca aparte.
+- **Implementación: enero de 2022.** Primer certificado codificado el `2022-01`; solo 3 casos sueltos
+  en nov-dic 2021 y 8.743 certificados de 2021 sin CIE-11. Coincide con `fecha_corte_cie11` de SISV
+  (`2022-01-01`). Antes de 2022 la codificación está en CIE-10 por `CAUSA_M`/`HCAUSABASICA` (21.901
+  causas en 2021) y **no hace falta convertirla**.
+
+### 52.2 Cómo está escrita (y qué hay que normalizar)
+
+| Forma | Significado | Apariciones |
+|---|---|---|
+| `5C70 0` / `8B00 Z` | punto tecleado como espacio → `5C70.0` / `8B00.Z` | 101.336 |
+| `2B70Z` | código exacto | 70.846 |
+| `CB410Z`, `5C700` | punto perdido → `CB41.0Z`, `5C70.0` | 795 |
+| `1G4I`, `8BIZ`, `BA0O` | confusión O/0, I/1, S/5 | 2.769 |
+| `8B00 Z/8B22 Y`, `3A9Z&XS25` | postcoordinación CIE-11 (`/` = con, `&` = extensión): **válida** | — |
+| `1 MES`, `2 AÑOS`, `MH16`, `8E4Y`, `6A90` | no resuelven contra el catálogo cargado | 3.201 (2,0 %) |
+
+Validación sobre 159.546 apariciones (9.785 formas distintas): **97,5 % resuelven** (33,5 % exactos,
+62,3 % normalizando punto/espacio, 1,7 % corrigiendo tecleo), 2,0 % no resuelven y 0,1 % son códigos
+CIE-10 sueltos. El defecto dominante **no es el código, es el formato** (espacio en vez de punto).
+`MH16` (513 veces) es el que más aparece sin resolver: hay que confirmar si viene de una MMS más nueva
+que la cargada o es un error de tecleo.
+
+### 52.3 Cobertura por año
+
+| Año | Certificados | Con CIE-11 | % | Sin código |
+|---|---|---|---|---|
+| 2022 | 10.998 | 10.419 | 94,7 % | 579 (transición) |
+| 2023 | 10.714 | 10.627 | 99,2 % | 87 |
+| 2024 | 10.232 | 10.193 | 99,6 % | 39 |
+| 2025 | 10.893 | 10.798 | 99,1 % | 95 |
+| 2026 | 9.102 | 8.894 | 97,7 % | 208 |
+
+**No falta ningún año**: 2022-2026 están codificados y el faltante son **1.008 certificados (1,9 %)**
+repartidos en los cinco años (2022 por arranque y 2026 con ~2-3 % mensual, probablemente reciente).
+El 80 % de los certificados tiene **todas** sus líneas codificadas, el 18 % solo algunas y el 1,9 %
+ninguna.
+
+### 52.4 Implicación para SISV
+
+`importar_legacy_registros` lee solo `CAUSA_M`/`HCAUSABASICA`, por eso los **52.188 pendientes** de la
+app son casi todos estos certificados que **ya están codificados en CIE-11 en el legacy**. Importarlos
+con un normalizador los bajaría a ~1.250. Falta decidir la **causa básica**, porque en el legacy ya no
+se marca: hoy lo único que hay es la cadena a/b/c/d.
+
+### 52.5 Qué verificar en la oficina (07/12/2026)
+
+Preguntas para las **codificadoras**:
+
+1. ¿Qué línea de la cadena usan como **causa principal/básica** y cuál como **causa directa** y
+   **antecedentes**? (la cadena se escribe a/b/c/d y a veces 1/2/3).
+2. Cuando la cadena trae 3-4 líneas, ¿cómo deciden la básica? ¿Se aplica alguna regla o es criterio
+   del codificador?
+3. ¿Por qué escriben el código con espacio (`5C70 0`) y no con punto? ¿Se puede homogeneizar en la
+   captura para no depender del normalizador?
+4. ¿De qué fuente/versión sacan los códigos? `MH16`, `8E4Y`, `6A90`, `5B72` y `8D1Z` **no están** en
+   el catálogo CIE-11 cargado en SISV (release 2026-01): ¿son de una versión más nueva o de otra
+   lista?
+5. Postcoordinación (`/` para «con», `&` para extensiones tipo `XS25`): ¿la usan a diario y hace falta
+   conservarla en los reportes, o basta el código principal?
+6. ¿Están de acuerdo con que el sistema **proponga la causa principal** comparando la cadena y
+   aplicando las reglas normadas por la OMS (criterios de selección de la causa básica)? *Nombre
+   exacto de la norma por confirmar* (se buscará el 07/12).
+
+Verificar además:
+
+- Si los **579 certificados de 2022** sin código están concentrados en un centro o en unos meses
+  (aquí salieron uniformes, ~5 % mensual).
+- Si los **208 de 2026** siguen pendientes por ser recientes o porque se quedaron sin codificar.
+- Si el sobre al central (`T_CERTMORT`) lleva la causa en CIE-10 o ya en CIE-11: afecta lo que el
+  nivel central espera recibir.
+
+**Decisión pendiente con el usuario:** si el importador toma la **última línea de la cadena** como
+básica (criterio provisional) y si SISV empieza a **sugerir** la básica aplicando las reglas de la OMS.

@@ -63,3 +63,48 @@ Estas reglas están implementadas en código y en reportes. Cambiarlas cambia ci
 - La data histórica CIE-10 se preserva intacta según el año del registro (corte `2022-01-01`).
 - El **número impreso** es la referencia visible y la que cruza el despacho; el `registro_numero`
   legacy es la PK de Oracle.
+
+## Codificación CIE-11 dentro del legacy (verificado 06/12/2026)
+
+El legacy **no tiene catálogo ni campo CIE-11**. Por acuerdo con el nivel central la oficina codifica
+la CIE-11 **en los mismos campos de texto de las causas**: `sismai.CAUSA_MMEDICO.CAUSA2` y `CAUSA3`
+(la `CAUSA1` sigue siendo la descripción; a veces el código queda pegado al final del texto). El
+catálogo `sismai.CIE10` sigue siendo solo CIE-10 y `CERTIFICADO.HCAUSABASICA` deja de llenarse para
+2022 en adelante. La **fecha de implementación es enero de 2022** (primer certificado codificado
+`2022-01`; solo 3 casos sueltos en nov-dic 2021; coincide con `fecha_corte_cie11 = 2022-01-01`).
+
+**Cómo se escribe el código** (y qué hay que normalizar al importar):
+
+| Forma en el legacy | Significado | Apariciones |
+|---|---|---|
+| `5C70 0` / `8B00 Z` | el punto se tecleó como espacio → `5C70.0`, `8B00.Z` | 101.336 |
+| `2B70Z` | código exacto | 70.846 |
+| `CB410Z`, `5C700` | punto perdido → `CB41.0Z`, `5C70.0` | 795 |
+| `1G4I`, `8BIZ`, `BA0O` | confusión O/0, I/1, S/5 | 2.769 |
+| `8B00 Z/8B22 Y`, `3A9Z&XS25` | postcoordinación CIE-11 (`/` = con, `&` = extensión): válida, no es error | — |
+| `1 MES`, `2 AÑOS`, `MH16`, `8E4Y`, `6A90` | no resuelven contra el catálogo cargado | 3.201 (2,0 %) |
+
+**Validación contra `catalogos_cie11`** (37.211 registros, release 2026-01): **97,5 %** de los valores
+resuelven (33,5 % exactos, 62,3 % con normalización punto/espacio, 1,7 % corrigiendo tecleo); 2,0 %
+no resuelven y 0,1 % son códigos CIE-10 sueltos. De los que no resuelven, `MH16` (513 veces) es el más
+frecuente: hay que confirmar si es de una MMS más nueva o un error de tecleo.
+
+**Cobertura por año** (certificados de defunción con al menos una causa en CIE-11, solo `CAUSA2/CAUSA3`):
+
+| Año | Certificados | Con CIE-11 | % | Sin código |
+|---|---|---|---|---|
+| 2022 | 10.998 | 10.419 | 94,7 % | 579 (transición) |
+| 2023 | 10.714 | 10.627 | 99,2 % | 87 |
+| 2024 | 10.232 | 10.193 | 99,6 % | 39 |
+| 2025 | 10.893 | 10.798 | 99,1 % | 95 |
+| 2026 | 9.102 | 8.894 | 97,7 % | 208 |
+
+Antes de 2022 no hay CIE-11 y **no hace falta**: esos años están codificados en CIE-10 por
+`CAUSA_M`/`HCAUSABASICA` (21.901 causas en 2021). El 80 % de los certificados de 2022-2026 tiene
+**todas** sus líneas codificadas, el 18 % solo algunas y el 1,9 % ninguna.
+
+**Implicación para SISV:** el ETL (`importar_legacy_registros`) lee solo `CAUSA_M`/`HCAUSABASICA`, así
+que los 52.188 pendientes de codificación de la app son casi todos estos certificados de 2022-2026
+que **sí están codificados en CIE-11 en el legacy**. Importarlos exige normalizar los códigos
+(punto/espacio, tecleo) y decidir qué línea es la causa básica: en el legacy la básica ya no se marca
+y la cadena se escribe como a/b/c/d.
