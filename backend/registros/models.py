@@ -3,6 +3,7 @@ from datetime import date
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 
 from catalogos.models import CIE10, CIE11
 from registros.services import version_cie_por_fecha
@@ -426,6 +427,12 @@ class Defuncion(RegistroConCIE):
         ("INHUMACION", "Inhumación"),
         ("CREMACION", "Cremación"),
     ]
+    ESTADO_REGISTRO = [
+        ("BORRADOR", "Borrador"),
+        ("COMPLETO", "Completo"),
+        ("EN_CODIFICACION", "Enviado a codificación"),
+        ("CODIFICADO", "Codificado"),
+    ]
 
     registro_numero = models.CharField("Nº de certificado", max_length=30, unique=True)
     lote_id = models.CharField("Lote de carga masiva", max_length=40, blank=True, db_index=True)
@@ -597,10 +604,134 @@ class Defuncion(RegistroConCIE):
         "Tipo de documento del registrador civil", max_length=1, choices=NACIONALIDAD, blank=True, default=""
     )
 
+    # --- Causa básica confirmada (cabecera desnormalizada, EV-14) --------
+    # La FK `cie10/cie11` (heredada) sigue siendo el tallo de la causa básica.
+    # Aquí se conserva el clúster completo y el enlace a la fila de detalle.
+    causa_basica_cluster = models.CharField(
+        "Clúster CIE de la causa básica", max_length=120, blank=True, default="",
+        help_text="Código completo normalizado tal como se registró/confirmó (ej. 5A11/BA41.Z).",
+    )
+    causa_basica_linea = models.ForeignKey(
+        "registros.DefuncionCausa",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name="Línea de la causa básica",
+    )
+    estado_registro = models.CharField(
+        "Estado del registro", max_length=16, choices=ESTADO_REGISTRO,
+        default="BORRADOR", db_index=True,
+        help_text="Borrador permite avance parcial; el cierre/envío a codificación exige validación EV-14.",
+    )
+
+    def completitud_ev14(self):
+        """Indicador simple de completitud para UI (no bloquea guardado en borrador)."""
+        checks = {
+            "identificacion": bool(self.registro_numero and self.fecha_evento and self.fallecido_nombres and self.fallecido_apellidos),
+            "fallecido": bool(self.sexo and (self.fecha_nacimiento or self.edad is not None)),
+            "ocurrencia": bool(self.lugar_defuncion or self.establecimiento or self.estado),
+            "causa": bool((self.causa_directa or "").strip() or self.causas_detalle.filter(parte="I", linea="a").exists() if self.pk else (self.causa_directa or "").strip()),
+            "certificador": bool((self.certificador_nombres or "").strip() or (self.certificador_cedula or "").strip()),
+        }
+        completos = sum(1 for v in checks.values() if v)
+        return {"completos": completos, "total": len(checks), "porcentaje": round(completos * 100 / len(checks)), "detalle": checks}
+
     class Meta:
         verbose_name = "Defunción"
         verbose_name_plural = "Defunciones"
         ordering = ["-fecha_evento"]
+
+
+class DefuncionCausa(models.Model):
+    """Línea de causa del EV-14 (Parte I a/b/c/d, Parte II 1/2/3/4).
+
+    Conserva el código original/cluster y la referencia al tallo del catálogo.
+    La causa básica confirmada se marca con `es_causa_basica=True` (solo una por
+    defunción) y se sincroniza con la cabecera de `Defuncion`.
+    """
+
+    PARTE_I = "I"
+    PARTE_II = "II"
+    PARTES = [(PARTE_I, "Parte I (cadena causal)"), (PARTE_II, "Parte II (otros estados)")]
+    LINEAS_I = {"a", "b", "c", "d"}
+    LINEAS_II = {"1", "2", "3", "4"}
+    ORIGENES = [
+        ("LEGACY", "Legacy"),
+        ("IMPORTACION", "Importación"),
+        ("MANUAL", "Manual"),
+    ]
+
+    defuncion = models.ForeignKey(
+        Defuncion, on_delete=models.CASCADE, related_name="causas_detalle",
+        verbose_name="Defunción",
+    )
+    parte = models.CharField("Parte EV-14", max_length=2, choices=PARTES)
+    linea = models.CharField("Línea", max_length=1)
+    orden_en_linea = models.PositiveSmallIntegerField("Orden en la línea", default=1)
+    texto_medico = models.TextField("Texto médico (literal)", blank=True, default="")
+    sistema_cie = models.CharField("Sistema CIE", max_length=5, choices=RegistroConCIE.VERSIONES)
+    cie10_tallo = models.ForeignKey(
+        CIE10, null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+        verbose_name="CIE-10 (tallo)",
+    )
+    cie11_tallo = models.ForeignKey(
+        CIE11, null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+        verbose_name="CIE-11 (tallo)",
+    )
+    codigo_cluster = models.CharField(
+        "Código/cluster", max_length=120, blank=True, default="",
+        help_text="Código completo normalizado (ej. 5A11/BA41.Z) o código legacy original.",
+    )
+    es_causa_basica = models.BooleanField("Es causa básica", default=False, db_index=True)
+    origen_dato = models.CharField("Origen del dato", max_length=12, choices=ORIGENES, default="MANUAL")
+    creado_en = models.DateTimeField("Creado en", auto_now_add=True)
+    actualizado_en = models.DateTimeField("Actualizado en", auto_now=True)
+
+    class Meta:
+        verbose_name = "Causa de defunción"
+        verbose_name_plural = "Causas de defunción"
+        ordering = ["defuncion_id", "parte", "linea", "orden_en_linea", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["defuncion", "parte", "linea", "orden_en_linea"],
+                name="uniq_defuncion_causa_linea_orden",
+            ),
+            models.UniqueConstraint(
+                fields=["defuncion"],
+                condition=Q(es_causa_basica=True),
+                name="uniq_causa_basica_por_defuncion",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(parte="I", linea__in=["a", "b", "c", "d"])
+                    | Q(parte="II", linea__in=["1", "2", "3", "4"])
+                ),
+                name="chk_defuncion_causa_parte_linea",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["defuncion", "parte", "linea"], name="ix_defcausa_def_parte_linea"),
+            models.Index(fields=["cie10_tallo"], name="ix_defcausa_cie10"),
+            models.Index(fields=["cie11_tallo"], name="ix_defcausa_cie11"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.parte == self.PARTE_I and self.linea not in self.LINEAS_I:
+            raise ValidationError({"linea": "La Parte I solo admite líneas a, b, c o d."})
+        if self.parte == self.PARTE_II and self.linea not in self.LINEAS_II:
+            raise ValidationError({"linea": "La Parte II solo admite líneas 1, 2, 3 o 4."})
+        if self.sistema_cie == "CIE10" and self.cie11_tallo_id:
+            raise ValidationError({"cie11_tallo": "No usar CIE-11 cuando el sistema es CIE-10."})
+        if self.sistema_cie == "CIE11" and self.cie10_tallo_id:
+            raise ValidationError({"cie10_tallo": "No usar CIE-10 cuando el sistema es CIE-11."})
+        if self.es_causa_basica and self.parte != self.PARTE_I:
+            raise ValidationError({"es_causa_basica": "La causa básica debe estar en la Parte I."})
+
+    def __str__(self):
+        codigo = self.codigo_cluster or getattr(self.cie11_tallo, "codigo", "") or getattr(self.cie10_tallo, "codigo", "")
+        return f"{self.defuncion_id} {self.parte}{self.linea}:{self.orden_en_linea} {codigo}".strip()
 
 
 class FichaVigilancia(RegistroConCIE):

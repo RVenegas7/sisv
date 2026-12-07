@@ -452,6 +452,7 @@ class Command(BaseCommand):
             "sugerencia_json": detalle,
             "sugerencia_en": self.ahora,
         }, CAMPOS_SUGERENCIA)
+        self._guardar_causa_sugerida(did, "CIE11", codigo_propuesto, basica, texto)
 
     def _defunciones_cie10(self, contador):
         limite = f"LIMIT {int(self.limite)}" if self.limite else ""
@@ -560,6 +561,37 @@ class Command(BaseCommand):
             datos["cie10_legacy"] = (legacy or vistos[0])[:20]
             campos.append("cie10_legacy")
         self._guardar(Defuncion, did, datos, campos)
+        self._guardar_causa_sugerida(did, "CIE10", basica.get("legacy") or basica["codigo"], basica, texto)
+
+    def _guardar_causa_sugerida(self, defuncion_id, sistema, codigo_cluster, basica, texto):
+        """Guarda/actualiza la fila de causa sugerida (I/a/1) sin confirmar."""
+        from registros.models import DefuncionCausa
+        if DefuncionCausa.objects.filter(defuncion_id=defuncion_id, es_causa_basica=True).exists():
+            return
+        cie10_id = cie11_id = None
+        codigo_catalogo = basica.get("codigo_catalogo") or basica.get("codigo") or ""
+        if sistema == "CIE11":
+            obj = self._resolver(codigo_catalogo, "CIE11")
+            if obj:
+                from catalogos.models import CIE11
+                cie11_id = CIE11.objects.filter(codigo=obj[0]).values_list("id", flat=True).first()
+        else:
+            obj = self._resolver(codigo_catalogo, "CIE10")
+            if obj:
+                from catalogos.models import CIE10
+                cie10_id = CIE10.objects.filter(codigo=obj[0]).values_list("id", flat=True).first()
+        DefuncionCausa.objects.update_or_create(
+            defuncion_id=defuncion_id, parte="I", linea="a", orden_en_linea=1,
+            defaults={
+                "texto_medico": (texto or "")[:5000],
+                "sistema_cie": sistema,
+                "cie10_tallo_id": cie10_id,
+                "cie11_tallo_id": cie11_id,
+                "codigo_cluster": (codigo_cluster or "")[:120],
+                "es_causa_basica": False,
+                "origen_dato": "LEGACY",
+            },
+        )
 
     # ------------------------------------------------------------------
     # Fichas

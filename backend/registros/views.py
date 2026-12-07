@@ -429,6 +429,9 @@ class _RegistroAPI(APIView):
         version = request.query_params.get("version", "").strip().upper()
         if version:
             qs = qs.filter(version_cie=version)
+        estado_registro = request.query_params.get("estado_registro", "").strip().upper()
+        if estado_registro and hasattr(self.modelo, "estado_registro"):
+            qs = qs.filter(estado_registro=estado_registro)
         pendientes = request.query_params.get("pendientes", "").strip()
         if pendientes and pendientes.lower() in ("1", "true", "si"):
             qs = qs.filter(codificacion_pendiente=True)
@@ -776,29 +779,7 @@ def _resolver_certificado(modulo, numero, request):
     return registro, None
 
 
-def _cie_por_codigo(version, codigo):
-    """Resuelve el objeto CIE de un código del catálogo (subgrupo preferido en CIE-11).
-
-    Acepta clusters CIE-11 con '/' o '&' (nomenclatura de postcoordinación): si el
-    cluster completo no está en el catálogo, resuelve por el tallo (primer código) para
-    no bloquear la confirmación. El cluster completo se conserva en la sugerencia.
-    """
-    codigo = (codigo or "").strip()
-    if not codigo:
-        return None
-    if version == "CIE10":
-        obj = CIE10.objects.filter(codigo__iexact=codigo).first()
-        if obj or not any(sep in codigo for sep in ("/", "&")):
-            return obj
-        tallo = re.split(r"[&/]", codigo, maxsplit=1)[0].strip()
-        return CIE10.objects.filter(codigo__iexact=tallo).first() if tallo else None
-    # Un mismo código CIE-11 puede existir como categoría y como subgrupo; se prefiere
-    # el más específico (subgrupo, nivel 4).
-    obj = CIE11.objects.filter(codigo__iexact=codigo).order_by("-nivel").first()
-    if obj or not any(sep in codigo for sep in ("/", "&")):
-        return obj
-    tallo = re.split(r"[&/]", codigo, maxsplit=1)[0].strip()
-    return CIE11.objects.filter(codigo__iexact=tallo).order_by("-nivel").first() if tallo else None
+from registros.codificacion import cie_por_codigo as _cie_por_codigo
 
 
 def _guardar_sugerencia(registro, resultado):
@@ -927,21 +908,40 @@ class ConfirmarCodificacionView(APIView):
         version = (datos.get("version_cie") or registro.version_cie or "CIE11").strip().upper()
         if version not in ("CIE10", "CIE11"):
             return error("Versión CIE no válida.", status=400)
-        cie_obj = _cie_por_codigo(version, datos.get("codigo"))
-        if cie_obj is None:
-            return error(f"Código {version} no encontrado en el catálogo: {datos.get('codigo')}", status=400)
 
-        nuevo_cie10 = cie_obj if version == "CIE10" else None
-        nuevo_cie11 = cie_obj if version == "CIE11" else None
-        errores = validar_seleccion_cie(version, nuevo_cie10, nuevo_cie11, registro.fecha_evento)
-        if errores:
-            return error("No se puede confirmar esa codificación", errores, 400)
+        if modulo == "defunciones":
+            from registros.services import confirmar_causa_defuncion
+            try:
+                confirmar_causa_defuncion(
+                    registro,
+                    version=version,
+                    codigo_input=datos.get("codigo"),
+                    usuario=request.user,
+                    parte=(datos.get("parte") or "I"),
+                    linea=(datos.get("linea") or "a"),
+                    orden_en_linea=int(datos.get("orden_en_linea") or 1),
+                    texto_medico=datos.get("texto_medico") or (registro.causa_directa or ""),
+                    origen="MANUAL",
+                )
+            except ValueError as exc:
+                return error(str(exc), status=400)
+            registro.refresh_from_db()
+        else:
+            cie_obj = _cie_por_codigo(version, datos.get("codigo"))
+            if cie_obj is None:
+                return error(f"Código {version} no encontrado en el catálogo: {datos.get('codigo')}", status=400)
 
-        registro.version_cie = version
-        registro.cie10 = nuevo_cie10
-        registro.cie11 = nuevo_cie11
-        registro.confirmar_codificacion(request.user)
-        registro.save()
+            nuevo_cie10 = cie_obj if version == "CIE10" else None
+            nuevo_cie11 = cie_obj if version == "CIE11" else None
+            errores = validar_seleccion_cie(version, nuevo_cie10, nuevo_cie11, registro.fecha_evento)
+            if errores:
+                return error("No se puede confirmar esa codificación", errores, 400)
+
+            registro.version_cie = version
+            registro.cie10 = nuevo_cie10
+            registro.cie11 = nuevo_cie11
+            registro.confirmar_codificacion(request.user)
+            registro.save()
 
         serializer = SERIALIZADORES[modulo]
         return ok(serializer(registro).data, message="Codificación confirmada")
@@ -970,10 +970,70 @@ class DefuncionView(_RegistroAPI):
     modelo = Defuncion
     serializer = DefuncionSerializer
     etiqueta = "defunción"
-    buscar = ["registro_numero", "numero_certificado", "fallecido_nombres", "fallecido_apellidos"]
+    buscar = ["registro_numero", "numero_certificado", "fallecido_cedula", "fallecido_nombres", "fallecido_apellidos"]
     # §35: número físico y nombres para el filtro «solo con datos sospechosos».
     campo_numero = "numero_certificado"
     campos_nombre = ("fallecido_nombres", "madre_nombres")
+
+    def _guardar_causas_detalle(self, defuncion, causas):
+        if causas is None or not isinstance(causas, list):
+            return
+        from registros.models import DefuncionCausa
+        DefuncionCausa.objects.filter(defuncion=defuncion, es_causa_basica=False).delete()
+        for item in causas:
+            if not isinstance(item, dict):
+                continue
+            parte = (item.get("parte") or "").strip().upper()
+            linea = str(item.get("linea") or "").strip().lower()
+            if not parte or not linea:
+                continue
+            DefuncionCausa.objects.update_or_create(
+                defuncion=defuncion,
+                parte=parte,
+                linea=linea,
+                orden_en_linea=int(item.get("orden_en_linea") or 1),
+                defaults={
+                    "texto_medico": item.get("texto_medico") or "",
+                    "sistema_cie": (item.get("sistema_cie") or defuncion.version_cie or "CIE11").upper(),
+                    "cie10_tallo_id": item.get("cie10_tallo") or None,
+                    "cie11_tallo_id": item.get("cie11_tallo") or None,
+                    "codigo_cluster": (item.get("codigo_cluster") or "")[:120],
+                    "es_causa_basica": False,
+                    "origen_dato": (item.get("origen_dato") or "MANUAL").upper(),
+                },
+            )
+
+    def post(self, request):
+        resp = super().post(request)
+        if resp.status_code in (200, 201):
+            try:
+                data = resp.data.get("data") or {}
+                obj = Defuncion.objects.filter(pk=data.get("id")).first()
+                if obj and isinstance(request.data, dict):
+                    self._guardar_causas_detalle(obj, request.data.get("causas_detalle"))
+            except Exception:
+                pass
+        return resp
+
+    def patch(self, request, pk=None):
+        causas = request.data.get("causas_detalle") if isinstance(request.data, dict) else None
+        resp = super().patch(request, pk)
+        if resp.status_code == 200 and causas is not None:
+            obj = Defuncion.objects.filter(pk=pk).first()
+            if obj:
+                self._guardar_causas_detalle(obj, causas)
+                return ok(DefuncionSerializer(obj).data, "Defunción actualizada")
+        return resp
+
+    def put(self, request, pk=None):
+        causas = request.data.get("causas_detalle") if isinstance(request.data, dict) else None
+        resp = super().put(request, pk)
+        if resp.status_code == 200 and causas is not None:
+            obj = Defuncion.objects.filter(pk=pk).first()
+            if obj:
+                self._guardar_causas_detalle(obj, causas)
+                return ok(DefuncionSerializer(obj).data, "Defunción actualizada")
+        return resp
 
 
 class FichaVigilanciaView(_RegistroAPI):

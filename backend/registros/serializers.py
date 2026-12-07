@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
-from .models import Defuncion, FichaVigilancia, Nacimiento
-from .services import validar_seleccion_cie
+from .models import Defuncion, DefuncionCausa, FichaVigilancia, Nacimiento
+from .services import validar_defuncion_ev14, validar_seleccion_cie
 
 
 def _validar_cie(attrs, partial, instance=None):
@@ -198,6 +198,16 @@ class NacimientoSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMix
         return attrs
 
 
+class DefuncionCausaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DefuncionCausa
+        fields = [
+            "id", "parte", "linea", "orden_en_linea", "texto_medico", "sistema_cie",
+            "cie10_tallo", "cie11_tallo", "codigo_cluster", "es_causa_basica", "origen_dato",
+        ]
+        read_only_fields = ["id"]
+
+
 class DefuncionSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMixin, serializers.ModelSerializer):
     cie10_detalle = serializers.SerializerMethodField()
     cie11_detalle = serializers.SerializerMethodField()
@@ -209,6 +219,8 @@ class DefuncionSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMixi
     sugerencia_origen_label = serializers.SerializerMethodField()
     codificado_por_nombre = serializers.SerializerMethodField()
     transcrito_por_nombre = serializers.SerializerMethodField()
+    causas_detalle = DefuncionCausaSerializer(many=True, read_only=True)
+    completitud = serializers.SerializerMethodField()
 
     class Meta:
         model = Defuncion
@@ -251,11 +263,29 @@ class DefuncionSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMixi
             "codificado_por", "codificado_por_nombre", "codificado_en",
             "transcrito_por", "transcrito_por_nombre", "transcrito_en", "transcrito_legacy",
             "organizacion", "organizacion_id", "organizacion_nombre", "organizacion_nivel",
+            "causa_basica_cluster", "causa_basica_linea", "estado_registro",
+            "causas_detalle", "completitud",
         ]
-        read_only_fields = ["transcrito_por", "transcrito_en", "transcrito_legacy"]
+        read_only_fields = ["transcrito_por", "transcrito_en", "transcrito_legacy", "causa_basica_linea"]
+
+    def get_completitud(self, obj):
+        fn = getattr(obj, "completitud_ev14", None)
+        return fn() if fn else None
 
     def validate(self, attrs):
         _validar_cie(attrs, getattr(self, "partial", False), getattr(self, "instance", None))
+        estado = attrs.get("estado_registro", getattr(getattr(self, "instance", None), "estado_registro", "BORRADOR"))
+        para_cerrar = estado in ("COMPLETO", "EN_CODIFICACION", "CODIFICADO")
+        # En borrador no forzamos cierre EV-14; en envío/cierre sí.
+        datos = {}
+        if self.instance:
+            for name in self.fields:
+                if hasattr(self.instance, name):
+                    datos[name] = getattr(self.instance, name)
+        datos.update(attrs)
+        errores = validar_defuncion_ev14(datos, para_cerrar=para_cerrar)
+        if errores:
+            raise serializers.ValidationError(errores)
         return attrs
 
 
@@ -287,9 +317,27 @@ class FichaVigilanciaSerializer(_VaciosANullMixin, _CIEDetalleMixin, _Organizaci
             "codificado_por", "codificado_por_nombre", "codificado_en",
             "transcrito_por", "transcrito_por_nombre", "transcrito_en", "transcrito_legacy",
             "organizacion", "organizacion_id", "organizacion_nombre", "organizacion_nivel",
+            "causa_basica_cluster", "causa_basica_linea", "estado_registro",
+            "causas_detalle", "completitud",
         ]
-        read_only_fields = ["transcrito_por", "transcrito_en", "transcrito_legacy"]
+        read_only_fields = ["transcrito_por", "transcrito_en", "transcrito_legacy", "causa_basica_linea"]
+
+    def get_completitud(self, obj):
+        fn = getattr(obj, "completitud_ev14", None)
+        return fn() if fn else None
 
     def validate(self, attrs):
         _validar_cie(attrs, getattr(self, "partial", False), getattr(self, "instance", None))
+        estado = attrs.get("estado_registro", getattr(getattr(self, "instance", None), "estado_registro", "BORRADOR"))
+        para_cerrar = estado in ("COMPLETO", "EN_CODIFICACION", "CODIFICADO")
+        # En borrador no forzamos cierre EV-14; en envío/cierre sí.
+        datos = {}
+        if self.instance:
+            for name in self.fields:
+                if hasattr(self.instance, name):
+                    datos[name] = getattr(self.instance, name)
+        datos.update(attrs)
+        errores = validar_defuncion_ev14(datos, para_cerrar=para_cerrar)
+        if errores:
+            raise serializers.ValidationError(errores)
         return attrs

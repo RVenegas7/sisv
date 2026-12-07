@@ -261,3 +261,103 @@ def dias_de_vida(edad=None, unidad="", fecha_evento=None, fecha_nacimiento=None)
         dias = (fecha_evento - fecha_nacimiento).days
         return dias if dias >= 0 else None
     return None
+
+def validar_defuncion_ev14(datos, *, para_cerrar=False):
+    """Valida coherencia EV-14. En borrador es laxa; al cerrar/envío a codificación es estricta."""
+    errores = {}
+
+    def get(campo, default=""):
+        if isinstance(datos, dict):
+            return datos.get(campo, default)
+        return getattr(datos, campo, default)
+
+    fecha_evento = get("fecha_evento", None)
+    fecha_nacimiento = get("fecha_nacimiento", None)
+    if fecha_evento and fecha_nacimiento and fecha_nacimiento > fecha_evento:
+        errores["fecha_nacimiento"] = "La fecha de nacimiento no puede ser posterior a la fecha de defunción."
+
+    sexo = (get("sexo") or "").strip()
+    if get("fertil_estaba_embarazada") in ("SI", "NO", "IGNORADO") and sexo and sexo != "F":
+        errores["fertil_estaba_embarazada"] = "La sección de edad fértil solo aplica a sexo femenino."
+
+    if para_cerrar:
+        for campo, etiqueta in (
+            ("registro_numero", "Nº de certificado"),
+            ("fecha_evento", "Fecha de defunción"),
+            ("fallecido_nombres", "Nombres del fallecido"),
+            ("fallecido_apellidos", "Apellidos del fallecido"),
+            ("sexo", "Sexo"),
+        ):
+            if not get(campo):
+                errores.setdefault(campo, f"{etiqueta} es obligatorio para cerrar el registro.")
+        # Al menos causa Parte I línea a (texto o estructura por línea).
+        causa_a = (get("causa_directa") or "").strip()
+        causas = get("causas_detalle", None)
+        tiene_a = bool(causa_a)
+        if not tiene_a and causas:
+            for c in causas:
+                parte = c.get("parte") if isinstance(c, dict) else getattr(c, "parte", "")
+                linea = c.get("linea") if isinstance(c, dict) else getattr(c, "linea", "")
+                texto = c.get("texto_medico") if isinstance(c, dict) else getattr(c, "texto_medico", "")
+                cluster = c.get("codigo_cluster") if isinstance(c, dict) else getattr(c, "codigo_cluster", "")
+                if parte == "I" and str(linea).lower() == "a" and ((texto or "").strip() or (cluster or "").strip()):
+                    tiene_a = True
+                    break
+        if not tiene_a:
+            errores.setdefault("causa_directa", "Debe registrar al menos la causa de la Parte I, línea a.")
+    return errores
+
+
+def confirmar_causa_defuncion(defuncion, *, version, codigo_input, usuario=None,
+                              parte="I", linea="a", orden_en_linea=1, texto_medico="",
+                              origen="MANUAL"):
+    """Confirma la causa básica de una defunción (transaccional, sin pérdida de cluster)."""
+    from django.db import transaction
+
+    from registros.codificacion import cie_por_codigo, normalizar_cluster_cie
+    from registros.models import DefuncionCausa
+
+    version = (version or defuncion.version_cie or "CIE11").strip().upper()
+    codigo_input = (codigo_input or "").strip()
+    cie_obj = cie_por_codigo(version, codigo_input)
+    if cie_obj is None:
+        raise ValueError(f"Código {version} no encontrado en el catálogo: {codigo_input}")
+
+    nuevo_cie10 = cie_obj if version == "CIE10" else None
+    nuevo_cie11 = cie_obj if version == "CIE11" else None
+    errores = validar_seleccion_cie(version, nuevo_cie10, nuevo_cie11, defuncion.fecha_evento)
+    if errores:
+        raise ValueError("; ".join(errores.values()))
+
+    cluster = normalizar_cluster_cie(codigo_input) or (codigo_input[:120] if codigo_input else "")
+    # Si el normalizador lo redujo por completo pero el código es simple, conservar.
+    if not cluster:
+        cluster = codigo_input[:120]
+
+    with transaction.atomic():
+        DefuncionCausa.objects.filter(defuncion=defuncion, es_causa_basica=True).exclude(
+            parte=parte, linea=linea, orden_en_linea=orden_en_linea,
+        ).update(es_causa_basica=False)
+
+        causa, _ = DefuncionCausa.objects.update_or_create(
+            defuncion=defuncion, parte=parte, linea=linea, orden_en_linea=orden_en_linea,
+            defaults={
+                "texto_medico": texto_medico or (defuncion.causa_directa or ""),
+                "sistema_cie": version,
+                "cie10_tallo": nuevo_cie10,
+                "cie11_tallo": nuevo_cie11,
+                "codigo_cluster": cluster[:120],
+                "es_causa_basica": True,
+                "origen_dato": origen,
+            },
+        )
+
+        defuncion.version_cie = version
+        defuncion.cie10 = nuevo_cie10
+        defuncion.cie11 = nuevo_cie11
+        defuncion.causa_basica_cluster = cluster[:120]
+        defuncion.causa_basica_linea = causa
+        defuncion.estado_registro = "CODIFICADO"
+        defuncion.confirmar_codificacion(usuario)
+        defuncion.save()
+    return causa

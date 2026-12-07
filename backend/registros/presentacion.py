@@ -12,7 +12,7 @@ import datetime
 from django.db import models
 
 # Campos internos que no aportan a la lectura clínica del certificado.
-_OMITIR = {"legacy_tabla", "legacy_id", "creado_en", "sugerencia_json"}
+_OMITIR = {"legacy_tabla", "legacy_id", "creado_en", "sugerencia_json", "causa_basica_linea"}
 
 _COMUNES = {
     "fecha_evento": "Certificado y evento",
@@ -24,6 +24,7 @@ _COMUNES = {
     "cie11": "Codificación CIE",
     "cie10_legacy": "Codificación CIE",
     "cie11_sugerido": "Codificación CIE",
+    "causa_basica_cluster": "Codificación CIE",
     "codificacion_pendiente": "Codificación CIE",
     "sugerencia_codigo": "Codificación CIE",
     "sugerencia_titulo": "Codificación CIE",
@@ -112,7 +113,7 @@ _GRUPOS = {
 _ORDEN_GRUPOS = [
     "Certificado y evento", "Identificación del fallecido", "Sitio de ocurrencia",
     "Menor de un año / madre", "Mujeres en edad fértil", "Muerte violenta",
-    "Certificación médica", "Registro civil",
+    "Certificación médica", "Causas por línea (EV-14)", "Registro civil",
     "Recién nacido", "Madre", "Padre",
     "Notificación", "Paciente", "Clínica",
     "Responsable", "Codificación CIE", "Otros datos",
@@ -159,6 +160,24 @@ def detalle_certificado(registro):
             "etiqueta": _etiqueta(field),
             "valor": valor,
         })
+
+    # Causas por línea EV-14 (modelo detalle), si existen.
+    if hasattr(registro, "causas_detalle"):
+        try:
+            lineas = list(registro.causas_detalle.select_related("cie10_tallo", "cie11_tallo").all())
+        except Exception:
+            lineas = []
+        if lineas:
+            campos = []
+            for c in lineas:
+                codigo = c.codigo_cluster or getattr(c.cie11_tallo, "codigo", "") or getattr(c.cie10_tallo, "codigo", "")
+                texto = (c.texto_medico or "").strip()
+                valor = " · ".join(p for p in [codigo, texto] if p)
+                if c.es_causa_basica:
+                    valor = f"{valor} (causa básica)" if valor else "(causa básica)"
+                campos.append({"campo": f"{c.parte}{c.linea}", "etiqueta": f"Parte {c.parte} — línea {c.linea}", "valor": valor})
+            if campos:
+                bloques["Causas por línea (EV-14)"] = campos
 
     orden = {g: i for i, g in enumerate(_ORDEN_GRUPOS)}
     resultado = [{"grupo": g, "campos": campos} for g, campos in bloques.items()]
