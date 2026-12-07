@@ -1913,6 +1913,7 @@ class ConsultaYConfirmacionTests(SISVBase):
         self.assertEqual(campos["causa_primera_parte"], "Dengue grave")
         self.assertEqual(campos["fallecido_nombres"], "Juan")
         self.assertEqual(data["sugerencia"]["codigo"], self.cie11_subgrupo.codigo)
+        self.assertEqual(data["sugerencia"]["version"], "CIE11")
 
     def test_consulta_fuera_de_alcance_es_404(self):
         self.login(self.u_trans_hcb)
@@ -2013,6 +2014,38 @@ class ConsultaYConfirmacionTests(SISVBase):
         data = self._consulta("D-0007").json()["data"]
         self.assertEqual(data["sugerencia"]["en"], en1)
         self.assertIsNotNone(data["registro"]["codificado_en"])
+
+    def test_sugerencia_legacy_no_se_pisa_al_abrir(self):
+        """§52: la propuesta que sale del código del legacy manda sobre el texto."""
+        self.login(self.u_trans_hcb)
+        self._defuncion("D-0008")
+        d = Defuncion.objects.get(registro_numero="D-0008")
+        detalle = {
+            "texto": "Diabetes mellitus",
+            "version": "CIE11",
+            "origen": "LEGACY",
+            "causa_basica": {
+                "codigo": self.cie11_categoria.codigo,
+                "titulo": self.cie11_categoria.titulo,
+                "fuente": "INTERVALO_A",
+            },
+            "candidatos": [],
+        }
+        Defuncion.objects.filter(pk=d.pk).update(
+            sugerencia_codigo=self.cie11_categoria.codigo,
+            sugerencia_titulo=self.cie11_categoria.titulo,
+            sugerencia_origen="LEGACY",
+            sugerencia_json=detalle,
+            sugerencia_en="2026-12-01T10:00:00Z",
+        )
+        self.login(self.u_cod_hcb)
+        data = self._consulta("D-0008").json()["data"]
+        self.assertEqual(data["sugerencia"]["origen"], "LEGACY")
+        self.assertEqual(data["sugerencia"]["codigo"], self.cie11_categoria.codigo)
+        self.assertEqual(data["sugerencia"]["version"], "CIE11")
+        self.assertEqual(data["sugerencia"]["detalle"], detalle)
+        # Sigue sin confirmar: la abrir solo se muestra, no se codifica.
+        self.assertIsNone(data["registro"]["codificado_en"])
 
 
 class ConsultaPorNumeroFisicoTests(SISVBase):

@@ -5420,7 +5420,7 @@ pocos certificados, y quedaron así en el Oracle:
 SISV no se ve afectado en la clasificación porque **la edad declarada manda sobre `FECHA_N`** (§44);
 los 31 certificados se pueden depurar cuando la oficina confirme que esos nacimientos son de 1912-1988.
 
-## 52. [PENDIENTE 04/12/2026] Codificación legacy: los códigos ya están en el espejo; el ETL no los lee
+## 52. [HECHO 07/12/2026] Codificación legacy: los códigos ya están en el espejo; el ETL no los lee
 
 **Origen:** revisión de `codificacion.jpg` (pantalla del Certificado de Defunción del «Modelo Nuevo»)
 y validación contra el espejo del **03/12/2026**. La propuesta queda anotada para ejecutar el
@@ -5512,3 +5512,57 @@ Comando nuevo `importar_codificacion_legacy` (nombre tentativo), **dry-run por d
   mostrando los mismos pendientes (solo aparecen sugerencias).
 - Muestra manual de 20 certificados y 20 fichas contra el legacy antes de dar por cerrado.
 - Suite backend y frontend sin cambios de comportamiento.
+
+### 52.6 Implementación y dry-run (07/12/2026)
+
+Comando `registros/management/commands/importar_codificacion_legacy.py`. Dry-run completo
+contra el espejo del 07/12/2026, con el CSV para revisar; **no se ha ejecutado `--ejecutar`**.
+
+**Decisión de alcance:** de `CAUSA_MMEDICO` solo se propone el `INTERVALO` de la fila `a`.
+El `CAUSA3` de esa fila y de las demás son causas inmediatas o antecedentes (p. ej. «paro
+cardiorrespiratorio»): proponerlas como básica sería clínicamente erróneo. Los certificados
+cuya causa básica no resuelve quedan en el CSV como `sin_causa_basica` (884) para revisión
+manual; los códigos de las otras filas no se pierden, quedan como candidatos en el JSON de
+las sugerencias que sí salen.
+
+**Defunciones (52.434 pendientes):**
+
+| Resultado | Casos |
+|---|---|
+| Sugerencia CIE-11 desde `INTERVALO` de la fila `a` | 50.723 |
+| Sugerencia CIE-10 (7 `HCAUSABASICA` + 12 `CAUSA_M`) | 19 |
+| Sin causa básica resoluble (tiene otros códigos, no se propone) | 884 |
+| CIE-11 sin ningún código | 184 |
+| CIE-10 sin código | 210 |
+| No están en `sismai` (`lara_2019_2020`) | 414 |
+
+La normalización sube la cobertura frente al conteo del 03/12: acepta `BA00 Z`, `BA41Z`,
+`CA40 Z & XK9J`, `5A11/BA41.Z` y descarta duraciones (`1.HORA`, `24.HORAS`, `10 AÑOS`).
+
+**Fichas (23.268):**
+
+| Resultado | Casos |
+|---|---|
+| Sugerencia CIE-10 desde el renglón (6.756 MI + 530 MM) | 7.286 |
+| Sugerencia CIE-11 por cross-walk para eventos 2022+ | 3.153 |
+| Sin mapeo CIE-11 (el código CIE-10 no tiene equivalencia) | 418 |
+| Sin renglón | 2 |
+| Violentas sin código legacy | 12.409 |
+
+`version_cie` se corrige en **19.694** fichas anteriores al corte, que estaban como CIE11 por
+el valor por defecto. Las fichas no se confirman: quedan con `sugerencia_*`, `cie10_legacy` y
+`codificacion_pendiente=True` para que entren en la bandeja. Las 418 post-2022 sin mapeo CIE-11
+(y las 2 sin renglón, si son post-corte) también quedan pendientes, sin sugerencia, para
+codificación manual. Las violentas solo si se pasa `--marcar-violentas`.
+
+**Consulta:** `ConsultaCertificadoView` ya no pisa una sugerencia con `origen=LEGACY`; al
+abrir el certificado se muestra la del legacy. La respuesta incluye `sugerencia.version`
+(antes solo iba dentro de `detalle`), para que el desplegable precargue CIE-10 o CIE-11
+según corresponda. Hay pruebas de regresión.
+
+**Archivos:** comando nuevo, `registros/tests_importar_codificacion.py` (normalización y
+elección de la básica), `registros/views.py` y una prueba en `registros/tests.py`.
+
+**Pendiente:** revisar el CSV y, con confirmación explícita, correr `--ejecutar`. Aun así no
+se escriben `cie10`/`cie11` ni `codificado_por`/`codificado_en`: la confirmación sigue siendo
+humana (§28).

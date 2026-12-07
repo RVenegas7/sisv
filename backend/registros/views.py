@@ -803,13 +803,15 @@ def _guardar_sugerencia(registro, resultado):
 
 
 def _sugerencia_actual(registro):
+    detalle = registro.sugerencia_json
     return {
         "codigo": registro.sugerencia_codigo,
         "titulo": registro.sugerencia_titulo,
+        "version": detalle.get("version") if isinstance(detalle, dict) else None,
         "origen": registro.sugerencia_origen,
         "origen_label": registro.get_sugerencia_origen_display() if registro.sugerencia_origen else "",
         "en": registro.sugerencia_en,
-        "detalle": registro.sugerencia_json,
+        "detalle": detalle,
     }
 
 
@@ -834,6 +836,8 @@ class ConsultaCertificadoView(APIView):
     Solo lectura: el detalle agrupado lo arma `presentacion.detalle_certificado`. Si el
     certificado aún no está confirmado, se (re)calcula la sugerencia con el catálogo
     local y se guarda, para que quede la constancia de qué se propuso al confirmar.
+    Esa propuesta **no pisa** la que ya venga del código del legacy (`origen=LEGACY`,
+    §52): esa es la que interesa y se confirmaría como está.
     """
 
     def get(self, request):
@@ -865,7 +869,9 @@ class ConsultaCertificadoView(APIView):
             )
             if registro is None:
                 return meta
-        if not registro.codificado_en:
+        if not registro.codificado_en and not (
+            registro.sugerencia_origen == "LEGACY" and registro.sugerencia_codigo
+        ):
             _guardar_sugerencia(registro, sugerir(registro))
         serializer = SERIALIZADORES[modulo]
         campo_fisico = _CAMPO_NUMERO_FISICO.get(modulo)
