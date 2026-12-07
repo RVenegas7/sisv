@@ -10,6 +10,7 @@ from django.test import SimpleTestCase
 from registros.management.commands.importar_codificacion_legacy import (
     candidatos_codigo,
     elegir_basica,
+    intervalo_fila_a,
     normalizar_codigo_legacy,
     resolver_con_fallback,
 )
@@ -33,12 +34,14 @@ class CandidatosCodigoTests(SimpleTestCase):
         self.assertEqual(candidatos_codigo("BA00 Z"), ["BA00.Z"])
         self.assertEqual(candidatos_codigo("2A60 31"), ["2A60.31"])
 
-    def test_diagnosticos_multiples(self):
-        self.assertEqual(candidatos_codigo("5A11/BA41.Z"), ["5A11", "BA41.Z"])
+    def test_diagnosticos_multiples_se_conservan_como_cluster(self):
+        # '/' es nomenclatura CIE-11: no se descarta el segundo código.
+        self.assertEqual(candidatos_codigo("5A11/BA41.Z"), ["5A11/BA41.Z", "5A11", "BA41.Z"])
 
-    def test_postcoordinacion_se_queda_el_tallo(self):
-        self.assertEqual(candidatos_codigo("CA40.Z&XB22"), ["CA40.Z"])
-        self.assertEqual(candidatos_codigo("CA40 Z & XK9J"), ["CA40.Z"])
+    def test_postcoordinacion_se_conserva_completa(self):
+        # '&' es postcoordinación CIE-11: se conserva el cluster completo.
+        self.assertEqual(candidatos_codigo("CA40.Z&XB22"), ["CA40.Z&XB22", "CA40.Z", "XB22"])
+        self.assertEqual(candidatos_codigo("CA40 Z & XK9J"), ["CA40.Z&XK9J", "CA40.Z", "XK9J"])
 
     def test_cie11_compacto_sin_punto(self):
         self.assertEqual(candidatos_codigo("BA41Z"), ["BA41.Z"])
@@ -136,3 +139,42 @@ class ElegirBasicaTests(SimpleTestCase):
         basica, candidatos, _texto = elegir_basica([], self._resolver)
         self.assertIsNone(basica)
         self.assertEqual(candidatos, [])
+
+    def test_cluster_se_conserva_y_resuelve_por_tallo(self):
+        """La nomenclatura CIE-11 permite '/' y '&': se conserva el cluster completo.
+
+        Si el cluster no existe como código de catálogo, se resuelve por el tallo para
+        no perder la sugerencia, pero el cluster queda en el resultado.
+        """
+        filas = [
+            {"orden": "a", "causa1": "Diabetes e IAM", "causa2": "", "causa3": "",
+             "intervalo": "5A11/BA41.Z"},
+        ]
+        # Solo el tallo existe en catálogo (como pasa en la realidad).
+        catalogo = {"5A11": ("5A11", "Diabetes mellitus tipo 2")}
+        basica, _candidatos, _texto = elegir_basica(filas, catalogo.get)
+        self.assertEqual(basica["codigo"], "5A11")
+        self.assertEqual(basica["cluster"], "5A11/BA41.Z")
+        self.assertEqual(basica["codigo_catalogo"], "5A11")
+
+
+class IntervaloFilaATests(SimpleTestCase):
+    """El CSV enseña el código crudo del legacy: el `INTERVALO` de la fila `a`."""
+
+    def test_devuelve_el_valor_crudo_de_la_fila_a(self):
+        filas = [
+            {"orden": "b", "intervalo": "NO"},
+            {"orden": "a", "intervalo": " 5A11/BD54 "},
+        ]
+        self.assertEqual(intervalo_fila_a(filas), "5A11/BD54")
+
+    def test_sin_fila_a_o_vacia(self):
+        self.assertEqual(intervalo_fila_a([{"orden": "b", "intervalo": "X"}]), "")
+        self.assertEqual(intervalo_fila_a([{"orden": "a", "intervalo": "   "}]), "")
+        self.assertEqual(intervalo_fila_a([]), "")
+
+    def test_normaliza_espacios_multiples(self):
+        self.assertEqual(
+            intervalo_fila_a([{"orden": "A", "intervalo": "CA40  Z   &  XK9J"}]),
+            "CA40 Z & XK9J",
+        )

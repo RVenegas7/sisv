@@ -777,15 +777,28 @@ def _resolver_certificado(modulo, numero, request):
 
 
 def _cie_por_codigo(version, codigo):
-    """Resuelve el objeto CIE de un código del catálogo (subgrupo preferido en CIE-11)."""
+    """Resuelve el objeto CIE de un código del catálogo (subgrupo preferido en CIE-11).
+
+    Acepta clusters CIE-11 con '/' o '&' (nomenclatura de postcoordinación): si el
+    cluster completo no está en el catálogo, resuelve por el tallo (primer código) para
+    no bloquear la confirmación. El cluster completo se conserva en la sugerencia.
+    """
     codigo = (codigo or "").strip()
     if not codigo:
         return None
     if version == "CIE10":
-        return CIE10.objects.filter(codigo__iexact=codigo).first()
+        obj = CIE10.objects.filter(codigo__iexact=codigo).first()
+        if obj or not any(sep in codigo for sep in ("/", "&")):
+            return obj
+        tallo = re.split(r"[&/]", codigo, maxsplit=1)[0].strip()
+        return CIE10.objects.filter(codigo__iexact=tallo).first() if tallo else None
     # Un mismo código CIE-11 puede existir como categoría y como subgrupo; se prefiere
     # el más específico (subgrupo, nivel 4).
-    return CIE11.objects.filter(codigo__iexact=codigo).order_by("-nivel").first()
+    obj = CIE11.objects.filter(codigo__iexact=codigo).order_by("-nivel").first()
+    if obj or not any(sep in codigo for sep in ("/", "&")):
+        return obj
+    tallo = re.split(r"[&/]", codigo, maxsplit=1)[0].strip()
+    return CIE11.objects.filter(codigo__iexact=tallo).order_by("-nivel").first() if tallo else None
 
 
 def _guardar_sugerencia(registro, resultado):

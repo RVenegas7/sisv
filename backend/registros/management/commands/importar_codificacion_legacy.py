@@ -63,32 +63,69 @@ def normalizar_codigo_legacy(codigo):
     return re.sub(r"[^A-Z0-9.]", "", codigo)
 
 
+def _normalizar_pieza_codigo(parte):
+    """Normaliza una pieza de código CIE-11 (o CIE-10) escrita por la oficina."""
+    parte = (parte or "").strip().upper()
+    # El punto se teclea como espacio. Se convierte cuando parece decimal
+    # (BA00 Z / 2A60 31); si quedan espacios residuales se normalizan a punto.
+    parte = re.sub(r"\s+", " ", parte).strip().replace(" ", ".")
+    parte = re.sub(r"[^A-Z0-9.]", "", parte)
+    parte = re.sub(r"\.{2,}", ".", parte).strip(".")
+    # CIE-11 compacto: a veces se omite el punto (BA41Z -> BA41.Z).
+    if "." not in parte and re.fullmatch(r"[A-Z0-9]{5}", parte):
+        parte = f"{parte[:4]}.{parte[4]}"
+    return parte
+
+
+def normalizar_cluster_legacy(valor):
+    """Normaliza un código/cluster CIE-11 tal como lo escribió la oficina.
+
+    El legacy reemplaza el punto por espacio (`BA00 Z` -> `BA00.Z`). Los códigos
+    combinados se conservan completos: `/` y `&` son válidos en la nomenclatura CIE-11
+    (postcoordinación / códigos combinados) y no deben descartarse. Se normaliza cada
+    pieza y se vuelve a unir.
+    """
+    texto = " ".join((valor or "").strip().upper().split())
+    if not texto or _RE_INTERVALO.match(texto.replace(" ", ".")):
+        return ""
+    # Separa por los conectores válidos de CIE-11 manteniéndolos.
+    piezas = re.split(r"([/&])", texto)
+    salida = []
+    for pieza in piezas:
+        if pieza in ("/", "&"):
+            if salida and salida[-1] not in ("/", "&"):
+                salida.append(pieza)
+            continue
+        normalizada = _normalizar_pieza_codigo(pieza)
+        if normalizada:
+            salida.append(normalizada)
+    # No terminar en conector.
+    while salida and salida[-1] in ("/", "&"):
+        salida.pop()
+    # Si todas las piezas son idénticas (A09/A09), colapsa al código único.
+    codigos = [p for p in salida if p not in ("/", "&")]
+    if codigos and len(set(codigos)) == 1 and len(codigos) > 1:
+        return codigos[0]
+    return "".join(salida)
+
+
 def candidatos_codigo(valor):
     """Devuelve los códigos utilizables de un campo del legacy, en orden.
 
-    El legacy escribe el punto como espacio (`BA00 Z`), separa diagnósticos con `/`
-    (`5A11/BA41.Z`) y postcoordinaciones con `&` (`CA40.Z&XB22`). De la
-    postcoordinación se conserva solo el tallo; de las duraciones (`1.HORA`) no sale
-    ningún código.
+    El primer candidato es el cluster completo normalizado (se conserva `/` y `&`).
+    Si el cluster no resuelve como un solo código de catálogo, se exponen también las
+    piezas individuales como candidatos de respaldo, para no perder la resolubilidad.
     """
-    texto = (valor or "").strip().upper()
-    if not texto:
+    cluster = normalizar_cluster_legacy(valor)
+    if not cluster:
         return []
-    # La postcoordinación no está cargada como código compuesto en el catálogo: se
-    # queda el tallo (CA40.Z&XB22 -> CA40.Z).
-    if "&" in texto:
-        texto = texto.split("&", 1)[0]
-    salida = []
-    for parte in texto.split("/"):
-        parte = parte.strip().replace(" ", ".")
-        parte = re.sub(r"\.{2,}", ".", parte).strip(".")
-        # CIE-11 compacto: el legacy a veces omite el punto (BA41Z -> BA41.Z).
-        if "." not in parte and re.fullmatch(r"[A-Z0-9]{5}", parte):
-            parte = f"{parte[:4]}.{parte[4]}"
-        if not parte or _RE_INTERVALO.match(parte):
-            continue
-        if _RE_CODIGO.match(parte) and parte not in salida:
+    salida = [cluster]
+    # Piezas individuales (respaldo para resolución en catálogo).
+    for parte in re.split(r"[&/]", cluster):
+        parte = parte.strip(".")
+        if parte and _RE_CODIGO.match(parte) and parte not in salida:
             salida.append(parte)
+    # Si el "cluster" era en realidad una sola pieza ya quedó como único elemento.
     return salida
 
 
@@ -99,6 +136,22 @@ def resolver_con_fallback(codigo, catalogo):
     if "." in codigo:
         return catalogo.get(codigo.split(".", 1)[0])
     return None
+
+
+def intervalo_fila_a(filas):
+    """Devuelve el `INTERVALO` crudo de la fila `a` tal como lo escribió la oficina.
+
+    Es lo que se muestra en la columna «código legacy» del CSV para los certificados
+    de 2022+ (ahí `cie10_legacy` de SISV está vacío). Puede traer el punto como
+    espacio o varios códigos separados con `/`.
+    """
+    for fila in filas:
+        if (fila.get("orden") or "").strip().lower() != "a":
+            continue
+        valor = " ".join((fila.get("intervalo") or "").split())
+        if valor:
+            return valor
+    return ""
 
 
 def elegir_basica(filas, resolver):
@@ -128,12 +181,15 @@ def elegir_basica(filas, resolver):
                 if clave in vistos:
                     continue
                 vistos.add(clave)
-                candidatos.append({
+                item = {
                     "codigo": resuelto[0],
                     "titulo": resuelto[1],
                     "fuente": fuente,
                     "orden": orden or "?",
-                })
+                }
+                if codigo != resuelto[0] and any(sep in codigo for sep in ("/", "&")):
+                    item["cluster"] = codigo
+                candidatos.append(item)
 
     # Causa básica declarada por el legacy en INTERVALO de la fila a. Es la única que se
     # propone: las demás filas son causas inmediatas o antecedentes y proponerlas como
@@ -142,13 +198,23 @@ def elegir_basica(filas, resolver):
     for fila in filas:
         if (fila.get("orden") or "").strip().lower() != "a":
             continue
-        for codigo in candidatos_codigo(fila.get("intervalo")):
+        candidatos_fila = candidatos_codigo(fila.get("intervalo"))
+        cluster = candidatos_fila[0] if candidatos_fila else ""
+        for codigo in candidatos_fila:
             resuelto = resolver(codigo)
             if resuelto:
-                return (
-                    {"codigo": resuelto[0], "titulo": resuelto[1], "fuente": "INTERVALO_A"},
-                    candidatos, " | ".join(textos),
-                )
+                basica = {
+                    "codigo": resuelto[0],
+                    "titulo": resuelto[1],
+                    "fuente": "INTERVALO_A",
+                }
+                # Conserva el cluster completo normalizado (la codificadora lo registra así;
+                # '/' y '&' son parte de la nomenclatura CIE-11). La confirmación usa el
+                # código de catálogo (tallo), pero el cluster no se pierde.
+                if cluster and cluster != resuelto[0] and any(sep in cluster for sep in ("/", "&")):
+                    basica["cluster"] = cluster
+                    basica["codigo_catalogo"] = resuelto[0]
+                return basica, candidatos, " | ".join(textos)
     return None, candidatos, " | ".join(textos)
 
 
@@ -343,6 +409,10 @@ class Command(BaseCommand):
                 "orden": r[7], "causa1": r[8], "causa2": r[9],
                 "causa3": r[10], "intervalo": r[11], "version": "CIE11",
             })
+        # El CSV debe mostrar el código crudo que se leyó del legacy (el `INTERVALO` de la
+        # fila `a`), no `cie10_legacy` de SISV: para 2022+ ese campo está vacío y el
+        # revisor no tendría con qué comparar la propuesta.
+        legacy = intervalo_fila_a(filas) or legacy
         basica, candidatos, texto = elegir_basica(
             filas, lambda cod: self._resolver(cod, "CIE11")
         )
@@ -352,14 +422,15 @@ class Command(BaseCommand):
                       "sin_codigo", motivo, texto)
             contador["sin_codigo"] += 1
             return
+        codigo_propuesto = basica.get("cluster") or basica["codigo"]
         if not self.rehacer and sug_codigo and sug_en:
             self._csv("defunciones", did, registro, fecha, "CIE11", legacy,
-                      basica["codigo"], basica["titulo"], basica["fuente"],
+                      codigo_propuesto, basica["titulo"], basica["fuente"],
                       "ya_tenia", "", texto)
             contador["ya"] += 1
             return
         self._csv("defunciones", did, registro, fecha, "CIE11", legacy,
-                  basica["codigo"], basica["titulo"], basica["fuente"],
+                  codigo_propuesto, basica["titulo"], basica["fuente"],
                   "sugerir", "", texto)
         contador["sugeridos"] += 1
         if not self.ejecutar:
@@ -371,8 +442,11 @@ class Command(BaseCommand):
             "causa_basica": basica,
             "candidatos": candidatos[:8],
         }
+        # Se guarda el cluster completo normalizado cuando existe (la codificadora lo
+        # registró así; '/' y '&' son nomenclatura CIE-11). La confirmación resuelve el
+        # tallo en el catálogo; el cluster queda visible en la sugerencia y en el detalle.
         self._guardar(Defuncion, did, {
-            "sugerencia_codigo": basica["codigo"],
+            "sugerencia_codigo": codigo_propuesto,
             "sugerencia_titulo": (basica["titulo"] or "")[:500],
             "sugerencia_origen": "LEGACY",
             "sugerencia_json": detalle,
@@ -442,20 +516,20 @@ class Command(BaseCommand):
             resuelto = self._resolver(codigo, "CIE10")
             if resuelto:
                 basica = {"codigo": resuelto[0], "titulo": resuelto[1],
-                          "fuente": fuentes[codigo]}
+                          "fuente": fuentes[codigo], "legacy": codigo}
                 break
         if basica is None:
-            self._csv("defunciones", did, registro, fecha, "CIE10", legacy, vistos[0], "", "",
+            self._csv("defunciones", did, registro, fecha, "CIE10", vistos[0], "", "",
                       "sin_codigo", "codigo_no_en_catalogo", texto)
             contador["sin_codigo"] += 1
             return
         if not self.rehacer and sug_codigo and sug_en:
-            self._csv("defunciones", did, registro, fecha, "CIE10", legacy,
+            self._csv("defunciones", did, registro, fecha, "CIE10", basica["legacy"],
                       basica["codigo"], basica["titulo"], basica["fuente"],
                       "ya_tenia", "", texto)
             contador["ya"] += 1
             return
-        self._csv("defunciones", did, registro, fecha, "CIE10", legacy,
+        self._csv("defunciones", did, registro, fecha, "CIE10", basica["legacy"],
                   basica["codigo"], basica["titulo"], basica["fuente"],
                   "sugerir", "", texto)
         contador["sugeridos"] += 1
@@ -468,7 +542,7 @@ class Command(BaseCommand):
             "causa_basica": basica,
             "candidatos": [
                 {"codigo": c, "titulo": (self._resolver(c, "CIE10") or ("", ""))[1],
-                 "fuente": "CAUSA_M", "version": "CIE10"}
+                 "fuente": fuentes[c], "version": "CIE10"}
                 for c in vistos
             ],
         }
@@ -537,7 +611,7 @@ class Command(BaseCommand):
             contador["sin_codigo"] += 1
             return
         cb, causa, tabla_renglon = renglones.get(
-            ficha.legacy_id, (None, None, "RENGLON_CASOSMMI")
+            ficha.legacy_id, (None, None, "RENGLON_CASOSMM")
         )
         codigo_legacy = ""
         pk_codigo = None

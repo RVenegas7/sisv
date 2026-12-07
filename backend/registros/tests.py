@@ -1837,6 +1837,31 @@ class ProponerCodificacionTests(SISVBase):
         d.refresh_from_db()
         self.assertEqual(d.sugerencia_en, primera)
 
+    def test_no_pisa_la_sugerencia_que_vino_del_legacy(self):
+        """§52: el motor de texto no reemplaza una sugerencia con `origen=LEGACY`.
+
+        La fuente fiable es el código que ya estaba en el certificado; recalcularla es
+        trabajo de `importar_codificacion_legacy --rehacer`, no de este comando. Ni
+        siquiera con `--rehacer`, que aquí solo refresca las propuestas de texto.
+        """
+        from django.utils import timezone
+
+        d = self._defuncion("P-6", cie10_legacy="J18.9")
+        Defuncion.objects.filter(pk=d.pk).update(
+            sugerencia_codigo="1A00",
+            sugerencia_titulo="Cólera",
+            sugerencia_origen="LEGACY",
+            sugerencia_en=timezone.now(),
+        )
+
+        salida = self._correr("--limite", "5", "--rehacer", "--ejecutar")
+
+        d.refresh_from_db()
+        self.assertEqual(d.sugerencia_codigo, "1A00")
+        self.assertEqual(d.sugerencia_origen, "LEGACY")
+        self.assertIn("omitidos por legacy: 1", salida)
+        self.assertIsNone(d.codificado_en)
+
     def test_rehacer_refresca_la_ficha_aunque_el_codigo_no_cambie(self):
         """`--rehacer` reescribe la metainformación: reclassifica el `origen` obsoleto.
 

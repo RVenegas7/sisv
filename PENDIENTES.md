@@ -5566,3 +5566,19 @@ elección de la básica), `registros/views.py` y una prueba en `registros/tests.
 **Pendiente:** revisar el CSV y, con confirmación explícita, correr `--ejecutar`. Aun así no
 se escriben `cie10`/`cie11` ni `codificado_por`/`codificado_en`: la confirmación sigue siendo
 humana (§28).
+
+### 52.7 Corrección por feedback de la codificadora (07/12/2026)
+
+- **No se reduce un cluster al primer código.** Casos como `5A11/BA41.Z` o
+  `CA40 Z & XK9J` deben conservarse completos: `/` y `&` son nomenclatura CIE-11 válida
+  (código combinado / postcoordinación). El importador normaliza espacio→punto y conserva
+  el cluster; el tallo de catálogo se usa solo como respaldo de resolución/confirmación.
+- **Punto vs espacio:** el legacy reemplaza `.` por espacio al teclear; la forma correcta es
+  con punto. El normalizador lo corrige.
+- **Norma de referencia:** existe manual de normas y procedimientos para clasificar las
+  causas, avalado por OMS/OPS y normas nacionales (Venezuela). La selección de la causa
+  básica debe regirse por ese manual (no por “última línea” ni por heurística). Pendiente
+  incorporar la regla formal cuando se confirme con la oficina.
+- **Limitación actual:** SISV confirma un código de catálogo (FK). Para un cluster, la
+  sugerencia muestra el cluster completo pero la confirmación guarda el tallo resoluble;
+  hasta soportar postcoordinación, el cluster queda preservado en `sugerencia_json`/CSV.

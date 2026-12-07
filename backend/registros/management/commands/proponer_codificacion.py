@@ -111,7 +111,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING("DRY-RUN: nada se guarda.\n"))
 
         total_global = {"vistos": 0, "propuestos": 0, "omitidos_texto": 0,
-                        "sin_propuesta": 0, "ya": 0}
+                        "sin_propuesta": 0, "ya": 0, "omitidos_legacy": 0}
         for nombre in modelos:
             self._modelo(nombre, ejecutar=ejecutar, todo=todo, limite=limite,
                          rehacer=opts["rehacer"], total=total_global)
@@ -120,6 +120,7 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Vistos: {total_global['vistos']} · propuestos: {total_global['propuestos']} · "
             f"omitidos por ser texto: {total_global['omitidos_texto']} · "
+            f"omitidos por legacy: {total_global['omitidos_legacy']} · "
             f"sin propuesta: {total_global['sin_propuesta']} · ya tenían: {total_global['ya']}"
         )
         if not ejecutar:
@@ -149,13 +150,18 @@ class Command(BaseCommand):
             qs = modelo.objects.exclude(cie10_legacy="")
         if not rehacer:
             qs = qs.filter(Q(sugerencia_en__isnull=True) | Q(sugerencia_codigo=""))
+        # La sugerencia que viene del código del legacy (§52) es la fuente fiable: el
+        # motor de texto no la reemplaza, ni siquiera con `--rehacer`. Para recalcularla
+        # está `importar_codificacion_legacy --rehacer`.
+        con_legacy = qs.filter(sugerencia_origen="LEGACY").count()
+        qs = qs.exclude(sugerencia_origen="LEGACY")
         qs = qs.order_by("id")
         if limite:
             qs = qs[:limite]
 
         self.stdout.write(f"\n=== {plural} ===")
         contador = {"vistos": 0, "propuestos": 0, "omitidos_texto": 0,
-                    "sin_propuesta": 0, "ya": 0}
+                    "sin_propuesta": 0, "ya": 0, "omitidos_legacy": con_legacy}
         pendientes = []
         for registro in qs.iterator(chunk_size=500):
             contador["vistos"] += 1
