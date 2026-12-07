@@ -5420,165 +5420,135 @@ pocos certificados, y quedaron así en el Oracle:
 SISV no se ve afectado en la clasificación porque **la edad declarada manda sobre `FECHA_N`** (§44);
 los 31 certificados se pueden depurar cuando la oficina confirme que esos nacimientos son de 1912-1988.
 
-## 52. [HECHO 07/12/2026] Codificación legacy: los códigos ya están en el espejo; el ETL no los lee
+## 52. [ANÁLISIS 06/12/2026 — verificar en la oficina 07/12] La CIE-11 del legacy: dónde está, cómo está escrita y qué falta
 
-**Origen:** revisión de `codificacion.jpg` (pantalla del Certificado de Defunción del «Modelo Nuevo»)
-y validación contra el espejo del **03/12/2026**. La propuesta queda anotada para ejecutar el
-**04/12/2026**.
+La oficina informó que, por acuerdo con el nivel central, la CIE-11 se está **codificando en el mismo
+campo que la CIE-10** porque el legacy no tiene CIE-11. Se revisó contra el espejo del 02/12/2026 y
+contra el catálogo `catalogos_cie11` de SISV (37.211 códigos, release 2026-01).
 
-### 52.1 Dónde está la codificación (validado)
+### 52.1 Dónde vive el código
 
-| Dato | Campo en el espejo `sismai` | Campo en SISV | ¿Se importa hoy? |
-|---|---|---|---|
-| Causa básica CIE-10 | `CERTIFICADO."HCAUSABASICA"` → FK a `sismai."CIE10"."SEQ_ID_ACTUAL"` | `registros_defuncion.cie10_id` + `cie10_legacy` | Sí, solo ≤2021 |
-| Causas/antecedentes CIE-10 | `CAUSA_M."HCIE10"` (filas `ORDENLISTA` a/b/c/d) | no hay campo por fila; solo texto | **No** |
-| Estados mórbidos (hasta 2015) | `CAUSA_MORBOSAS."HCIE10"` (7.401 filas, todas con código) | — | **No** |
-| CIE-11 por causa (modelo nuevo) | `CAUSA_MMEDICO."CAUSA3"` (espacio = punto: `BA00 Z` → `BA00.Z`) | `cie11_id` | **No** |
-| Causa básica CIE-11 | `CAUSA_MMEDICO."INTERVALO"` de la fila `a` | `cie11_id` | **No** |
-| Texto del médico | `CAUSA_MMEDICO."CAUSA1"/"CAUSA2"` y `CAUSA_M."DESENFERMEDAD"` | `causa_directa`, `causa_primera_parte`, … | **Casi no** |
-| Código CIE-10 de fichas MM/MI | `RENGLON_CASOSMM/MI."HCAUSABAS_CIE10"` y `"HCAUSA_CIE10"` | `registros_fichavigilancia.cie10_id` | **No** |
+- **`sismai.CAUSA_MMEDICO.CAUSA2` / `CAUSA3`**: texto libre con el código CIE-11 de cada línea de la
+  cadena (a, b, c, d; en algunos certificados 1, 2, 3). `CAUSA1` sigue siendo la descripción y a
+  veces lleva el código pegado al final.
+- El catálogo `sismai.CIE10` **solo tiene CIE-10** (16.664 filas, ninguna con forma CIE-11) y
+  `CERTIFICADO.HCAUSABASICA` **deja de llenarse en 2022** (158 certificados en 2026, 159 en 2025, un
+  puñado en 2022-2024): desde 2022 la básica ya no se marca aparte.
+- **Implementación: enero de 2022.** Primer certificado codificado el `2022-01`; solo 3 casos sueltos
+  en nov-dic 2021 y 8.743 certificados de 2021 sin CIE-11. Coincide con `fecha_corte_cie11` de SISV
+  (`2022-01-01`). Antes de 2022 la codificación está en CIE-10 por `CAUSA_M`/`HCAUSABASICA` (21.901
+  causas en 2021) y **no hace falta convertirla**.
 
-- `CODIF_CIE10` (498 filas) **no** es la codificación de cada certificado: es la tabla puente
-  `HCIE10 ↔ HCODIFICADOR` (qué códigos puede usar cada codificador).
-- `sismai."CIE10"` tiene **16.664** códigos, todos con forma CIE-10; **no** contiene los CIE-11 de
-  `CAUSA3`. Los catálogos nuevos: `catalogos_cie10` 14.362, `catalogos_cie11` 37.211 y
-  `catalogos_mapeocie` 11.879.
-- El `INTERVALO` de la fila `a` guarda la **causa básica CIE-11** (coincide con el `CAUSA3` de otra
-  fila en 10.888 de 54.504 casos; en el resto es un código derivado que no está como fila).
+### 52.2 Cómo está escrita (y qué hay que normalizar)
 
-### 52.2 Números del 03/12/2026
+| Forma | Significado | Apariciones |
+|---|---|---|
+| `5C70 0` / `8B00 Z` | punto tecleado como espacio → `5C70.0` / `8B00.Z` | 101.336 |
+| `2B70Z` | código exacto | 70.846 |
+| `CB410Z`, `5C700` | punto perdido → `CB41.0Z`, `5C70.0` | 795 |
+| `1G4I`, `8BIZ`, `BA0O` | confusión O/0, I/1, S/5 | 2.769 |
+| `8B00 Z/8B22 Y`, `3A9Z&XS25` | postcoordinación CIE-11 (`/` = con, `&` = extensión): **válida** | — |
+| `1 MES`, `2 AÑOS`, `MH16`, `8E4Y`, `6A90` | no resuelven contra el catálogo cargado | 3.201 (2,0 %) |
 
-**Defunciones:** 193.679 · 141.491 con CIE-10 (todas ≤2021) · **153 con CIE-11** ·
-**52.434 pendientes** (643 CIE-10 y 51.791 CIE-11, casi todas 2022–2026).
+Validación sobre 159.546 apariciones (9.785 formas distintas): **97,5 % resuelven** (33,5 % exactos,
+62,3 % normalizando punto/espacio, 1,7 % corrigiendo tecleo), 2,0 % no resuelven y 0,1 % son códigos
+CIE-10 sueltos. El defecto dominante **no es el código, es el formato** (espacio en vez de punto).
+`MH16` (513 veces) es el que más aparece sin resolver: hay que confirmar si viene de una MMS más nueva
+que la cargada o es un error de tecleo.
 
-De los 52.434 pendientes:
+### 52.3 Cobertura por año
 
-| Situación | Casos |
-|---|---|
-| Con `HCAUSABASICA` (CIE-10) | 253 |
-| Con `CAUSA_M."HCIE10"` | 33 |
-| Con texto en `CAUSA_MMEDICO` | 51.787 |
-| Con algún `CAUSA3` que resuelve en `catalogos_cie11` | **49.346** |
-| Con `INTERVALO` de la fila `a` no vacío | 51.654 |
-| … de esos, resuelve contra `catalogos_cie11` | **37.275** |
-| Sin ningún código utilizable | **1.860** |
+| Año | Certificados | Con CIE-11 | % | Sin código |
+|---|---|---|---|---|
+| 2022 | 10.998 | 10.419 | 94,7 % | 579 (transición) |
+| 2023 | 10.714 | 10.627 | 99,2 % | 87 |
+| 2024 | 10.232 | 10.193 | 99,6 % | 39 |
+| 2025 | 10.893 | 10.798 | 99,1 % | 95 |
+| 2026 | 9.102 | 8.894 | 97,7 % | 208 |
 
-**Fichas:** 23.268 (10.859 `CASOS_MMI` + 12.409 `M_VIOLENTA`), **0 con CIE y 0 marcadas
-pendientes**. En el legacy: 10.857 fichas MM/MI tienen renglón, **9.886 con causa básica CIE-10**
-(9.282 resuelven contra `catalogos_cie10`) y 10.857 con causa; solo 2 sin código. Las 12.409
-violentas no tienen código (solo `DESCRIPCIONSUCESO`). Las fichas quedaron todas con
-`version_cie=CIE11` por el valor por defecto, aunque **19.694 son anteriores al corte de 2022**.
+**No falta ningún año**: 2022-2026 están codificados y el faltante son **1.008 certificados (1,9 %)**
+repartidos en los cinco años (2022 por arranque y 2026 con ~2-3 % mensual, probablemente reciente).
+El 80 % de los certificados tiene **todas** sus líneas codificadas, el 18 % solo algunas y el 1,9 %
+ninguna.
 
-**Defunciones de `lara_2019_2020`:** 414 pendientes sin ningún código legacy.
+### 52.4 Implicación para SISV
 
-### 52.3 Propuesta para ejecutar el 04/12/2026
+`importar_legacy_registros` lee solo `CAUSA_M`/`HCAUSABASICA`, por eso los **52.188 pendientes** de la
+app son casi todos estos certificados que **ya están codificados en CIE-11 en el legacy**. Importarlos
+con un normalizador los bajaría a ~1.250. Falta decidir la **causa básica**, porque en el legacy ya no
+se marca: hoy lo único que hay es la cadena a/b/c/d.
 
-Comando nuevo `importar_codificacion_legacy` (nombre tentativo), **dry-run por defecto**,
-`--ejecutar`, `--modelo defunciones|fichas|todas`, `--limite`, `--csv`:
+### 52.5 Qué verificar en la oficina (07/12/2026)
 
-1. **Defunciones 2022+:** leer `CAUSA_MMEDICO` (causa básica = `INTERVALO` de la fila `a`;
-   antecedentes = `CAUSA3` por fila), normalizar (`espacio → punto`, separar `&` y `/`) y resolver
-   contra `catalogos_cie11`. Escribir **solo `sugerencia_codigo`/`sugerencia_titulo`/
-   `sugerencia_origen`/`sugerencia_json`/`sugerencia_en`** (origen `LEGACY`), como
-   `proponer_codificacion`: la bandeja y la confirmación humana no se tocan.
-2. **Defunciones ≤2021:** completar la sugerencia desde `CAUSA_M."HCIE10"` cuando falte
-   `HCAUSABASICA` (33 certificados) y desde `CAUSA_MORBOSAS` si se decide.
-3. **Fichas MM/MI:** corregir `version_cie` por `fecha_evento`; para las pre-2022 escribir
-   `cie10_legacy` + `cie10` desde `RENGLON_CASOSMM/MI."HCAUSABAS_CIE10"`; para las post-2022
-   proponer CIE-11 vía `MapeoCIE` y dejar `codificacion_pendiente=True`. Las violentas quedan
-   pendientes solo si la oficina confirma que requieren código.
-4. **No escribir nunca** `codificado_por`/`codificado_en`: la confirmación sigue siendo humana
-   (§28). Con `--aplicar` (decisión aparte) se escribirían `cie11`/`cie10` y
-   `RegistroConCIE.save()` limpiaría `codificacion_pendiente`, sacando el registro de la bandeja.
+Preguntas para las **codificadoras**:
 
-### 52.4 Riesgos y decisiones
+1. ¿Qué línea de la cadena usan como **causa principal/básica** y cuál como **causa directa** y
+   **antecedentes**? (la cadena se escribe a/b/c/d y a veces 1/2/3).
+2. Cuando la cadena trae 3-4 líneas, ¿cómo deciden la básica? ¿Se aplica alguna regla o es criterio
+   del codificador?
+3. ¿Por qué escriben el código con espacio (`5C70 0`) y no con punto? ¿Se puede homogeneizar en la
+   captura para no depender del normalizador?
+4. ¿De qué fuente/versión sacan los códigos? `MH16`, `8E4Y`, `6A90`, `5B72` y `8D1Z` **no están** en
+   el catálogo CIE-11 cargado en SISV (release 2026-01): ¿son de una versión más nueva o de otra
+   lista?
+5. Postcoordinación (`/` para «con», `&` para extensiones tipo `XS25`): ¿la usan a diario y hace falta
+   conservarla en los reportes, o basta el código principal?
+6. ¿Están de acuerdo con que el sistema **proponga la causa principal** comparando la cadena y
+   aplicando las reglas normadas por la OMS (criterios de selección de la causa básica)? *Nombre
+   exacto de la norma por confirmar* (se buscará el 07/12).
 
-- **Calidad:** los códigos CIE-11 del legacy traen formatos sucios (`BA00 Z`, `CA40.Z&XB22`,
-  `5A11/BA41.Z`, y hasta `1.HORA`/`24.HORAS`, que no son códigos). En una muestra de 20.000 filas,
-  el título del código solo comparte una palabra con el texto en ~46% (abreviaturas como «HTA»
-  explican parte). **No confirmar en bloque**: por eso el paso 1 deja sugerencias, no códigos.
-- **CIE-10 de fichas:** 604 de los 9.886 códigos no resuelven contra `catalogos_cie10` (el catálogo
-  nuevo es menor que el legacy: 14.362 vs 16.664); se conservan en `cie10_legacy` y se reportan.
-- **1.860 defunciones sin código** y **414 de `lara_2019_2020`**: quedan en la cola para revisión
-  manual; el comando debe listarlas en el CSV.
-- **Fichas violentas:** no hay código en el legacy; si se marcan pendientes, la bandeja sube en
-  12.409 registros. Decidir con la oficina antes de activarlo.
+Verificar además:
 
-### 52.5 Verificación
+- Si los **579 certificados de 2022** sin código están concentrados en un centro o en unos meses
+  (aquí salieron uniformes, ~5 % mensual).
+- Si los **208 de 2026** siguen pendientes por ser recientes o porque se quedaron sin codificar.
+- Si el sobre al central (`T_CERTMORT`) lleva la causa en CIE-10 o ya en CIE-11: afecta lo que el
+  nivel central espera recibir.
 
-- Dry-run: conteos antes/después, CSV con `registro`, `texto`, `código legacy`, `código resuelto`,
-  `título`, `motivo` (sin código / no resuelve / formato).
-- `--ejecutar`: comprobar que **no** cambian `codificado_por`/`codificado_en` y que la bandeja sigue
-  mostrando los mismos pendientes (solo aparecen sugerencias).
-- Muestra manual de 20 certificados y 20 fichas contra el legacy antes de dar por cerrado.
-- Suite backend y frontend sin cambios de comportamiento.
+**Decisión pendiente con el usuario:** si el importador toma la **última línea de la cadena** como
+básica (criterio provisional) y si SISV empieza a **sugerir** la básica aplicando las reglas de la OMS.
 
-### 52.6 Implementación y dry-run (07/12/2026)
+### 52.6 Importación como sugerencia (implementado 07/12/2026)
 
-Comando `registros/management/commands/importar_codificacion_legacy.py`. Dry-run completo
-contra el espejo del 07/12/2026, con el CSV para revisar; **no se ha ejecutado `--ejecutar`**.
+Comando `registros/management/commands/importar_codificacion_legacy.py` (dry-run por defecto,
+`--ejecutar`, `--modelo defunciones|fichas|todas`, `--limite`, `--csv`). **No se ha ejecutado
+`--ejecutar`**; la revisión va en `auditoria/codificacion_legacy_2026-12-07_v3/` (paquete
+regenerable con `migracion/generar_paquete_codificacion.py`).
 
-**Decisión de alcance:** de `CAUSA_MMEDICO` solo se propone el `INTERVALO` de la fila `a`.
-El `CAUSA3` de esa fila y de las demás son causas inmediatas o antecedentes (p. ej. «paro
-cardiorrespiratorio»): proponerlas como básica sería clínicamente erróneo. Los certificados
-cuya causa básica no resuelve quedan en el CSV como `sin_causa_basica` (884) para revisión
-manual; los códigos de las otras filas no se pierden, quedan como candidatos en el JSON de
-las sugerencias que sí salen.
+- **Nunca confirma:** solo escribe `sugerencia_*` (origen `LEGACY`) y, en fichas, corrige
+  `version_cie`/`cie10_legacy`/`codificacion_pendiente`. No toca `codificado_por`/`codificado_en`.
+- **Defunciones CIE-11:** lee `CAUSA_MMEDICO` y propone la causa que la oficina dejó en el
+  `INTERVALO` de la fila `a` (51.561 certificados lo tienen; solo coincide con un `CAUSA3` en
+  ~19,9 %, por eso se trata como **convención de captura**, no como regla OMS). Si esa básica no
+  resuelve, el certificado queda en `sin_causa_basica` (sin inventar otra línea).
+- **Defunciones CIE-10 (≤2021):** completa desde `CERTIFICADO.HCAUSABASICA` / `CAUSA_M.HCIE10`.
+- **Normalización:** espacio→punto y se conservan clusters con `/` y `&` (nomenclatura CIE-11);
+  no se recorta al primer código. El tallo se usa solo como respaldo de resolución/confirmación.
+- **Consulta:** `ConsultaCertificadoView` no pisa sugerencias `LEGACY` y expone `sugerencia.version`.
+- **Guard:** `proponer_codificacion` no pisa sugerencias `LEGACY` ni con `--rehacer`.
 
-**Defunciones (52.434 pendientes):**
+**Dry-run (07/12, espejo local):** defunciones 52.434 → 50.905 sugerencias (50.723 CIE-11 por
+`INTERVALO` de `a` + 19 CIE-10 + 163 recuperadas por normalización) y 1.529 sin código (884
+`sin_causa_basica`, 184 CIE-11, 210 CIE-10, 414 `lara_2019_2020` no están en `sismai`). Fichas
+23.268 → 10.439 sugerencias (7.286 CIE-10 por renglón + 3.153 CIE-11 por cross-walk), 19.694
+`version_cie` corregidas, 418 sin mapeo CIE-11, 2 sin renglón, 12.409 violentas sin código legacy.
 
-| Resultado | Casos |
-|---|---|
-| Sugerencia CIE-11 desde `INTERVALO` de la fila `a` | 50.723 |
-| Sugerencia CIE-10 (7 `HCAUSABASICA` + 12 `CAUSA_M`) | 19 |
-| Sin causa básica resoluble (tiene otros códigos, no se propone) | 884 |
-| CIE-11 sin ningún código | 184 |
-| CIE-10 sin código | 210 |
-| No están en `sismai` (`lara_2019_2020`) | 414 |
-
-La normalización sube la cobertura frente al conteo del 03/12: acepta `BA00 Z`, `BA41Z`,
-`CA40 Z & XK9J`, `5A11/BA41.Z` y descarta duraciones (`1.HORA`, `24.HORAS`, `10 AÑOS`).
-
-**Fichas (23.268):**
-
-| Resultado | Casos |
-|---|---|
-| Sugerencia CIE-10 desde el renglón (6.756 MI + 530 MM) | 7.286 |
-| Sugerencia CIE-11 por cross-walk para eventos 2022+ | 3.153 |
-| Sin mapeo CIE-11 (el código CIE-10 no tiene equivalencia) | 418 |
-| Sin renglón | 2 |
-| Violentas sin código legacy | 12.409 |
-
-`version_cie` se corrige en **19.694** fichas anteriores al corte, que estaban como CIE11 por
-el valor por defecto. Las fichas no se confirman: quedan con `sugerencia_*`, `cie10_legacy` y
-`codificacion_pendiente=True` para que entren en la bandeja. Las 418 post-2022 sin mapeo CIE-11
-(y las 2 sin renglón, si son post-corte) también quedan pendientes, sin sugerencia, para
-codificación manual. Las violentas solo si se pasa `--marcar-violentas`.
-
-**Consulta:** `ConsultaCertificadoView` ya no pisa una sugerencia con `origen=LEGACY`; al
-abrir el certificado se muestra la del legacy. La respuesta incluye `sugerencia.version`
-(antes solo iba dentro de `detalle`), para que el desplegable precargue CIE-10 o CIE-11
-según corresponda. Hay pruebas de regresión.
-
-**Archivos:** comando nuevo, `registros/tests_importar_codificacion.py` (normalización y
-elección de la básica), `registros/views.py` y una prueba en `registros/tests.py`.
-
-**Pendiente:** revisar el CSV y, con confirmación explícita, correr `--ejecutar`. Aun así no
-se escriben `cie10`/`cie11` ni `codificado_por`/`codificado_en`: la confirmación sigue siendo
-humana (§28).
+**Fichas MM/MI (diagnóstico):** 23.268 fichas (10.859 MM/MI + 12.409 violentas), 0 con CIE y 0
+pendientes en SISV; 10.857 con renglón, 9.886 con causa básica CIE-10 (9.282 resuelven contra
+`catalogos_cie10`; 604 quedan en `cie10_legacy` por catálogo menor 14.362 vs 16.664). 19.694 son
+anteriores al corte 2022 pero estaban con `version_cie=CIE11` por defecto. Las violentas no tienen
+código en el legacy: solo se marcan pendientes con `--marcar-violentas` (decisión de oficina).
 
 ### 52.7 Corrección por feedback de la codificadora (07/12/2026)
 
-- **No se reduce un cluster al primer código.** Casos como `5A11/BA41.Z` o
-  `CA40 Z & XK9J` deben conservarse completos: `/` y `&` son nomenclatura CIE-11 válida
-  (código combinado / postcoordinación). El importador normaliza espacio→punto y conserva
-  el cluster; el tallo de catálogo se usa solo como respaldo de resolución/confirmación.
-- **Punto vs espacio:** el legacy reemplaza `.` por espacio al teclear; la forma correcta es
-  con punto. El normalizador lo corrige.
-- **Norma de referencia:** existe manual de normas y procedimientos para clasificar las
-  causas, avalado por OMS/OPS y normas nacionales (Venezuela). La selección de la causa
-  básica debe regirse por ese manual (no por “última línea” ni por heurística). Pendiente
-  incorporar la regla formal cuando se confirme con la oficina.
-- **Limitación actual:** SISV confirma un código de catálogo (FK). Para un cluster, la
-  sugerencia muestra el cluster completo pero la confirmación guarda el tallo resoluble;
-  hasta soportar postcoordinación, el cluster queda preservado en `sugerencia_json`/CSV.
+- **No se reduce un cluster al primer código.** `5A11/BA41.Z`, `CA40 Z & XK9J` se conservan
+  completos (`/` y `&` son nomenclatura CIE-11 válida). El importador normaliza espacio→punto y
+  conserva el cluster; el tallo de catálogo se usa solo como respaldo de resolución/confirmación.
+- **Punto vs espacio:** el legacy reemplaza `.` por espacio al teclear; la forma correcta es con punto.
+- **Norma de referencia:** existe manual de normas y procedimientos para clasificar las causas,
+  avalado por OMS/OPS y normas nacionales (Venezuela). La selección de la causa básica debe regirse
+  por ese manual (no por “última línea” ni por heurística). Pendiente incorporar la regla formal
+  cuando se confirme con la oficina.
+- **Limitación actual:** SISV confirma un código de catálogo (FK). Para un cluster, la sugerencia
+  muestra el cluster completo pero la confirmación guarda el tallo resoluble; el cluster queda
+  preservado en `sugerencia_json`/CSV hasta soportar postcoordinación.

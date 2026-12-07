@@ -89,7 +89,7 @@ Detalle de las definiciones en `docs/definiciones-datos.md`. No cambiarlas sin d
 
 ## Pruebas y verificación
 
-- Backend: **438 pruebas** (01/12/2026), correr desde `backend/`.
+- Backend: **441 pruebas** (06/12/2026), correr desde `backend/`.
 - Frontend: **28 pruebas** (`npm test`) y `npm run build`.
 - Antes de entregar: `manage.py check`, `makemigrations --check` y la suite.
 
@@ -97,7 +97,7 @@ Detalle de las definiciones en `docs/definiciones-datos.md`. No cambiarlas sin d
 
 | Documento | Contenido |
 |---|---|
-| `docs/ESTADO-ACTUAL.md` | Estado al 01/12/2026 y pendientes por dueño |
+| `docs/ESTADO-ACTUAL.md` | Estado al 06/12/2026 y pendientes por dueño |
 | `docs/arquitectura.md` | Stack, PostgreSQL/Docker, arranque, despliegue, seguridad, apps |
 | `docs/modulos/registros.md` | EV-25, EV-14, MM/MI/MN, reportes, productividad, calidad, consulta |
 | `docs/modulos/vigilancia.md` | ENO, EPI-15 mensual, fichas |

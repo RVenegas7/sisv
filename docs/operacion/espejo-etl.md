@@ -70,7 +70,7 @@ Ahora `_cargar_fichas_masivas` hace **UPSERT** (`update_conflicts=True`,
 `unique_fields=["codigo_notificacion"]`, `update_fields=CAMPOS_FICHA`): el refresco actualiza la
 ficha en vez de duplicarla.
 
-## Estado del espejo al 05/11/2026 (último aplicado en casa)
+## Estado del espejo al 05/11/2026 (refresco anterior)
 
 `exp` del 04/11, `MONTAR=1` porque la raíz estaba al 100 %: nacimientos **440.520**, defunciones
 **192.631**, consolidados ENO **91.464** (filas 563.486), EPI-15 **21.558**, fichas **23.207**
@@ -79,6 +79,43 @@ ficha en vez de duplicarla.
 353 documentos ENO) y **44 sin consolidar** (el último documento es del 04/11).
 
 Dump para casa: `descarga/sis_salud_db_20261105.dump` + `SHA256SUMS`.
+
+## Estado del espejo al 02/12/2026 (último aplicado en casa)
+
+Dump `descarga/sis_salud_db_2026-12-02.dump` (227 MB, con `SHA256SUMS`), aplicado con
+`migracion/aplicar_dump_oficina.sh`; el ETL de casa corrió el **02/12 a las 23:03** y se repitió
+completo el 06/12 (0 altas: estaba al día). Nacimientos **441.976**, defunciones **193.679**, fichas
+de vigilancia **23.268**, consolidados ENO **75.500** (275 orgs), EPI-15 **17.011**, registradores
+**4.189**, CIE-10 en catálogo **14.362**, organizaciones **425** (421 centros).
+
+El dump trae además la base de la app de la oficina, que quedó restaurada en la base temporal
+**`sis_salud_db_oficina`** (el script no se corrió con `--limpiar`). También es la referencia para
+comparar, pero ojo: es una app distinta — **991 organizaciones CENTRO** frente a las 421 oficiales de
+casa, 1 usuario y 3.958 registradores. Sirve para contar certificados, no para comparar agregados.
+
+### El lote 2019-2020 y por qué los consolidados no coinciden (06/12/2026)
+
+| Tema | Casa | Oficina | Diferencia | Por qué |
+| --- | --- | --- | --- | --- |
+| Defunciones | 176.308 → **193.679** | 193.679 | 0 | **Resuelto**: se copiaron las 17.371 de `lote_id = LARA-2019-2020` |
+| Consolidados ENO | 75.500 | 92.459 | 16.959 | Granularidad de organizaciones |
+| Consolidados EPI-15 | 17.011 | 21.955 | 4.944 | Granularidad de organizaciones |
+
+- **`lara_2019_2020` recuperado sin el xlsx.** El cargador de §27.8 no está en `etl_comandos.sh` y
+  el `lara_2019_2020.xlsx` **no está en el equipo** (nunca se versionó). Se recuperó copiando las
+  17.371 filas desde la base de la oficina del mismo dump: catálogo CIE-10/CIE-11 idéntico (mismo
+  hash), sin organización ni usuarios enlazados, y **sin `id`** porque 3.911 de esos ids ya estaban
+  usados en casa. Resultado: 193.679 defunciones (= oficina), 141.491 codificadas / 52.188
+  pendientes, 0 CIE huérfanos. Si la oficina manda el xlsx, `cargar_lara_2019_2020` no duplica
+  (idempotente por `legacy_id`).
+- **Los consolidados ENO/EPI-15 no son un hueco.** Se volvió a correr el ETL completo el 06/12
+  (`etl_comandos.sh --ejecutar`) y creó **0 consolidados y 0 filas**: casa está al día. La diferencia
+  con la oficina es que su base tiene **991 organizaciones CENTRO** (creadas por versiones anteriores
+  del ETL) frente a las **421 oficiales** de casa, así que reparte los mismos casos en más filas. Los
+  conteos por organización coinciden (`HOSP. LA CARUCIEÑA` 1.065 = 1.065; `AMB. LA PAZ` 196 = 196).
+
+Lo demás del ETL quedó completo: `completar_numero_certificado` al 100 % (193.679) y `numero_planilla`
+441.546/441.976 (las 430 restantes vienen sin planilla del legacy).
 
 ## Centros que la oficina agrupa y el certificado separa
 
