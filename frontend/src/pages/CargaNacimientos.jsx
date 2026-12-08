@@ -5,11 +5,21 @@ import SelectTerritorial from "../components/SelectTerritorial"
 import CentroSelector from "../components/CentroSelector"
 import { Boton, Campo, Input, Seccion, Select } from "../components/ui"
 import { SELECCION_CIE_VACIA, seleccionDesdeRegistro, useVersionCIE, validarCIE } from "../utils/cie"
+import {
+  ESTADOS_CIERRE,
+  ESTADOS_REGISTRO,
+  claseEstado,
+  completitudLocal,
+  errorPartoMultiple,
+  etiquetaEstado,
+  validarCierreNacimiento,
+} from "../utils/nacimiento"
 import { numeroRegistro, numeroVisible, tieneAmbosNumeros } from "../utils/numero"
 
 const VACIO = {
   registro_numero: "",
   lote_id: "",
+  estado_registro: "BORRADOR",
   fecha_evento: "",
   hora_nacimiento: "",
   sexo: "",
@@ -66,6 +76,7 @@ const VACIO = {
   padre_comunidad: "",
   padre_parroquia_id: "",
   padre_comunidad_id: "",
+  padre_no_declarado: false,
   libro: "",
   folio: "",
   acta: "",
@@ -78,6 +89,7 @@ const VACIO = {
   tipo_numero_certificado: "",
   certificador_nombres: "",
   certificador_cedula: "",
+  certificador_cargo: "",
   certificador_matricula_mpps: "",
   director_establecimiento: "",
 }
@@ -179,7 +191,7 @@ function nacionalidadDesdeCedula(valor) {
   return null
 }
 
-function validar(form, cieVersion, cieSeleccion) {
+function validar(form, cieVersion, cieSeleccion, destino = "BORRADOR") {
   const errores = {}
   for (const campo of REQUERIDOS) {
     if (!String(form[campo] ?? "").trim()) {
@@ -188,6 +200,9 @@ function validar(form, cieVersion, cieSeleccion) {
   }
   const errorCie = validarCIE(cieVersion, cieSeleccion)
   if (errorCie) errores.cie = errorCie
+  if (ESTADOS_CIERRE.includes(destino)) {
+    Object.assign(errores, validarCierreNacimiento(form))
+  }
   return errores
 }
 
@@ -208,16 +223,21 @@ export default function CargaNacimientos({ usuario }) {
   const [paginacion, setPaginacion] = useState(null)
   const [anioLista, setAnioLista] = useState(ANIO_ACTUAL)
   const [soloSospechosos, setSoloSospechosos] = useState(false)
+  const [estadoFiltro, setEstadoFiltro] = useState("")
+  const [q, setQ] = useState("")
   const [stats, setStats] = useState(null)
   const [editandoId, setEditandoId] = useState(null)
 
-  async function cargarLista(pagina = 1, anio = anioLista, sospechosos = soloSospechosos) {
+  async function cargarLista(pagina = 1, extra = {}) {
+    const opciones = { anio: anioLista, sospechosos: soloSospechosos, estado: estadoFiltro, q, ...extra }
     try {
       const resp = await listarNacimientos({
         pagina,
         por_pagina: 100,
-        anio,
-        ...(sospechosos ? { sospechosos: 1 } : {}),
+        anio: opciones.anio,
+        ...(opciones.q?.trim() ? { q: opciones.q.trim() } : {}),
+        ...(opciones.estado ? { estado_registro: opciones.estado } : {}),
+        ...(opciones.sospechosos ? { sospechosos: 1 } : {}),
       })
       setLista(resp.items)
       setPaginacion(resp.pagination)
@@ -320,18 +340,24 @@ export default function CargaNacimientos({ usuario }) {
     }
   }
 
-  async function enviar(e) {
-    e.preventDefault()
-    const erroresForm = validar(form, cieVersion, cieSeleccion)
+  async function enviar(e, destino = "BORRADOR") {
+    if (e?.preventDefault) e.preventDefault()
+    // Un certificado ya codificado no vuelve a borrador al editar sus datos.
+    const destinoFinal = form.estado_registro === "CODIFICADO" ? "CODIFICADO" : destino
+    const erroresForm = validar(form, cieVersion, cieSeleccion, destinoFinal)
     setErrores(erroresForm)
     if (Object.keys(erroresForm).length) {
       setEstado({ tipo: "error", texto: "Corrija los campos marcados en rojo." })
       return
     }
-    setEstado({ tipo: "info", texto: "Enviando registro…" })
+    setEstado({
+      tipo: "info",
+      texto: destinoFinal === "BORRADOR" ? "Guardando borrador…" : "Enviando a codificación…",
+    })
     try {
       const payload = {
         ...form,
+        estado_registro: destinoFinal,
         peso_gramos: Number(form.peso_gramos) || null,
         talla_cm: Number(form.talla_cm) || null,
         edad_gestacional_semanas: Number(form.edad_gestacional_semanas) || null,
@@ -353,10 +379,10 @@ export default function CargaNacimientos({ usuario }) {
       }
       if (editandoId) {
         await actualizarNacimiento(editandoId, payload)
-        setEstado({ tipo: "ok", texto: `Registro #${editandoId} actualizado.` })
+        setEstado({ tipo: "ok", texto: `Registro #${editandoId} guardado como ${etiquetaEstado(destinoFinal).toLowerCase()}.` })
       } else {
         const creado = await crearNacimiento(payload)
-        setEstado({ tipo: "ok", texto: `Registro creado: ${numeroVisible(creado)} #${creado.id}` })
+        setEstado({ tipo: "ok", texto: `Registro creado: ${numeroVisible(creado)} #${creado.id} (${etiquetaEstado(destinoFinal).toLowerCase()}).` })
       }
       const nuevaLista = await cargarLista(paginacion?.pagina || 1)
       setLista(nuevaLista)
@@ -371,6 +397,8 @@ export default function CargaNacimientos({ usuario }) {
 
   const observaciones = (col, rotulo) =>
     `${rotulo}: ${col ? `${col} ` : ""} ${stats ? Object.entries(stats[col]).map(([k, v]) => `${k}: ${v}`).join(", ") : ""}`
+
+  const completitud = completitudLocal(form)
 
   /** Bloque de residencia habitual que comparten madre y padre en el certificado. */
   function ResidenciaHabitual({ quien, titulo }) {
@@ -453,12 +481,21 @@ export default function CargaNacimientos({ usuario }) {
         </div>
       )}
 
-      <form className="formulario" onSubmit={enviar} noValidate>
+      <form className="formulario" onSubmit={(e) => enviar(e, "BORRADOR")} noValidate>
         {!permisos.puede_escribir && (
           <div className="aviso aviso-info">
             Su rol (<strong>{usuario?.rol_label}</strong>) es de solo lectura: no está habilitada la carga de registros.
           </div>
         )}
+        <div className="barra-estado-ev14">
+          <span className={`etiqueta ${claseEstado(form.estado_registro)}`}>{etiquetaEstado(form.estado_registro)}</span>
+          <span>
+            Completitud EV-25: <strong>{completitud.completos}/{completitud.total}</strong> ({completitud.porcentaje} %)
+          </span>
+          <span className="barra-completitud" aria-hidden="true">
+            <span style={{ width: `${completitud.porcentaje}%` }} />
+          </span>
+        </div>
         <fieldset disabled={!permisos.puede_escribir}>
         <Seccion titulo="Cabecera del certificado">
           <Campo label="Nº de registro" htmlFor="registro_numero" error={errores.registro_numero}>
@@ -537,9 +574,12 @@ export default function CargaNacimientos({ usuario }) {
           <Campo label="Tipo de embarazo" htmlFor="tipo_embarazo">
             <Select id="tipo_embarazo" opciones={OPCIONES.TIPO_EMBARAZO} value={form.tipo_embarazo} onChange={(e) => cambiar("tipo_embarazo", e.target.value)} />
           </Campo>
-          <Campo label="Nº gemelar" htmlFor="numero_gemelar">
-            <Input id="numero_gemelar" type="number" min="1" value={form.numero_gemelar} onChange={(e) => cambiar("numero_gemelar", e.target.value)} />
+          <Campo label="Nº gemelar" htmlFor="numero_gemelar" error={errorPartoMultiple(form)}>
+            <Input id="numero_gemelar" type="number" min="1" max="4" value={form.numero_gemelar} error={errorPartoMultiple(form)} onChange={(e) => cambiar("numero_gemelar", e.target.value)} />
           </Campo>
+          <p className="ayuda" style={{ gridColumn: "1 / -1" }}>
+            Único no lleva número gemelar; gemelar, triple y múltiple lo exigen (2, 3 o hasta 4).
+          </p>
           <Campo label="Persona que atendió el parto" htmlFor="persona_atendio_parto">
             <Select id="persona_atendio_parto" opciones={OPCIONES.PERSONA_ATENDIO} value={form.persona_atendio_parto} onChange={(e) => cambiar("persona_atendio_parto", e.target.value)} />
           </Campo>
@@ -550,10 +590,10 @@ export default function CargaNacimientos({ usuario }) {
             <Select id="sitio_nacimiento" opciones={OPCIONES.SITIO} value={form.sitio_nacimiento} onChange={(e) => cambiar("sitio_nacimiento", e.target.value)} />
           </Campo>
           <Campo label="Apgar 1 min" htmlFor="apgar_1m">
-            <Input id="apgar_1m" type="number" min="0" max="10" value={form.apgar_1m} onChange={(e) => cambiar("apgar_1m", e.target.value)} />
+            <Input id="apgar_1m" type="number" min="0" max="10" value={form.apgar_1m} disabled={!form.nacido_vivo} onChange={(e) => cambiar("apgar_1m", e.target.value)} />
           </Campo>
           <Campo label="Apgar 5 min" htmlFor="apgar_5m">
-            <Input id="apgar_5m" type="number" min="0" max="10" value={form.apgar_5m} onChange={(e) => cambiar("apgar_5m", e.target.value)} />
+            <Input id="apgar_5m" type="number" min="0" max="10" value={form.apgar_5m} disabled={!form.nacido_vivo} onChange={(e) => cambiar("apgar_5m", e.target.value)} />
           </Campo>
           <label className="checkbox">
             <input type="checkbox" checked={form.nacido_vivo} onChange={(e) => cambiar("nacido_vivo", e.target.checked)} />
@@ -590,25 +630,35 @@ export default function CargaNacimientos({ usuario }) {
         </Seccion>
 
         <Seccion titulo="Sección III. Datos del padre (opcional)">
-          <Campo label="Nombres" htmlFor="padre_nombres">
-            <Input id="padre_nombres" value={form.padre_nombres} onChange={(e) => cambiar("padre_nombres", e.target.value)} />
-          </Campo>
-          <Campo label="Apellidos" htmlFor="padre_apellidos">
-            <Input id="padre_apellidos" value={form.padre_apellidos} onChange={(e) => cambiar("padre_apellidos", e.target.value)} />
-          </Campo>
-          <Campo label="Cédula" htmlFor="padre_cedula">
-            <Input id="padre_cedula" value={form.padre_cedula} onChange={(e) => cambiarCedula("padre_cedula", "padre_nacionalidad", e.target.value)} placeholder="V-12345678" />
-          </Campo>
-          <Campo label="Ocupación" htmlFor="padre_ocupacion">
-            <Input id="padre_ocupacion" value={form.padre_ocupacion} onChange={(e) => cambiar("padre_ocupacion", e.target.value)} placeholder="Sin información" />
-          </Campo>
-          <Campo label="Nacionalidad" htmlFor="padre_nacionalidad">
-            <Select id="padre_nacionalidad" opciones={OPCIONES.NACIONALIDAD} value={form.padre_nacionalidad} onChange={(e) => cambiar("padre_nacionalidad", e.target.value)} />
-          </Campo>
-          <Campo label="Nº de pasaporte u otra identificación" htmlFor="padre_pasaporte">
-            <Input id="padre_pasaporte" value={form.padre_pasaporte} onChange={(e) => cambiar("padre_pasaporte", e.target.value)} />
-          </Campo>
-          <ResidenciaHabitual quien="padre" titulo="Residencia habitual del padre" />
+          <label className="checkbox" style={{ gridColumn: "1 / -1" }}>
+            <input
+              type="checkbox"
+              checked={form.padre_no_declarado}
+              onChange={(e) => cambiar("padre_no_declarado", e.target.checked)}
+            />
+            Padre no declarado (se registra el certificado sin los datos del padre)
+          </label>
+          <fieldset className="subbloque" disabled={form.padre_no_declarado}>
+            <Campo label="Nombres" htmlFor="padre_nombres">
+              <Input id="padre_nombres" value={form.padre_nombres} onChange={(e) => cambiar("padre_nombres", e.target.value)} />
+            </Campo>
+            <Campo label="Apellidos" htmlFor="padre_apellidos">
+              <Input id="padre_apellidos" value={form.padre_apellidos} onChange={(e) => cambiar("padre_apellidos", e.target.value)} />
+            </Campo>
+            <Campo label="Cédula" htmlFor="padre_cedula">
+              <Input id="padre_cedula" value={form.padre_cedula} onChange={(e) => cambiarCedula("padre_cedula", "padre_nacionalidad", e.target.value)} placeholder="V-12345678" />
+            </Campo>
+            <Campo label="Ocupación" htmlFor="padre_ocupacion">
+              <Input id="padre_ocupacion" value={form.padre_ocupacion} onChange={(e) => cambiar("padre_ocupacion", e.target.value)} placeholder="Sin información" />
+            </Campo>
+            <Campo label="Nacionalidad" htmlFor="padre_nacionalidad">
+              <Select id="padre_nacionalidad" opciones={OPCIONES.NACIONALIDAD} value={form.padre_nacionalidad} onChange={(e) => cambiar("padre_nacionalidad", e.target.value)} />
+            </Campo>
+            <Campo label="Nº de pasaporte u otra identificación" htmlFor="padre_pasaporte">
+              <Input id="padre_pasaporte" value={form.padre_pasaporte} onChange={(e) => cambiar("padre_pasaporte", e.target.value)} />
+            </Campo>
+            <ResidenciaHabitual quien="padre" titulo="Residencia habitual del padre" />
+          </fieldset>
         </Seccion>
 
         <Seccion titulo="Sección IV. Registro civil">
@@ -642,6 +692,9 @@ export default function CargaNacimientos({ usuario }) {
           <Campo label="Cédula" htmlFor="certificador_cedula">
             <Input id="certificador_cedula" value={form.certificador_cedula} onChange={(e) => cambiar("certificador_cedula", e.target.value)} />
           </Campo>
+          <Campo label="Cargo" htmlFor="certificador_cargo">
+            <Input id="certificador_cargo" value={form.certificador_cargo} onChange={(e) => cambiar("certificador_cargo", e.target.value)} />
+          </Campo>
           <Campo label="Nº MSDS" htmlFor="certificador_matricula_mpps">
             <Input id="certificador_matricula_mpps" value={form.certificador_matricula_mpps} onChange={(e) => cambiar("certificador_matricula_mpps", e.target.value)} />
           </Campo>
@@ -666,7 +719,16 @@ export default function CargaNacimientos({ usuario }) {
         </fieldset>
 
         <div className="pie-form">
-          <Boton disabled={!permisos.puede_escribir}>{editandoId ? "Guardar cambios del registro" : "Guardar registro de nacimiento"}</Boton>
+          <Boton type="button" disabled={!permisos.puede_escribir} onClick={(e) => enviar(e, "BORRADOR")}>
+            Guardar borrador
+          </Boton>
+          <Boton type="button" disabled={!permisos.puede_escribir} onClick={(e) => enviar(e, "EN_CODIFICACION")}>
+            Guardar y enviar a codificación
+          </Boton>
+          <span className="ayuda">
+            El borrador permite avanzar por partes; enviar a codificación exige la identificación mínima del EV-25.
+            El CIE del recién nacido no es una causa de muerte: se valida contra el catálogo según la fecha.
+          </span>
         </div>
       </form>
 
@@ -681,7 +743,7 @@ export default function CargaNacimientos({ usuario }) {
                 onChange={(e) => {
                   const v = e.target.checked
                   setSoloSospechosos(v)
-                  cargarLista(1, anioLista, v)
+                  cargarLista(1, { sospechosos: v })
                 }}
               />
               Solo con datos sospechosos
@@ -693,7 +755,7 @@ export default function CargaNacimientos({ usuario }) {
               onChange={(e) => {
                 const v = e.target.value === "todos" ? "todos" : Number(e.target.value)
                 setAnioLista(v)
-                cargarLista(1, v)
+                cargarLista(1, { anio: v })
               }}
             >
               {ANIOS_DISPONIBLES.map((a) => (
@@ -705,6 +767,44 @@ export default function CargaNacimientos({ usuario }) {
             </select>
           </div>
         </div>
+
+        <div className="buscador-nacimientos">
+          <Campo label="Buscar por Nº de planilla/registro, cédula o nombres" htmlFor="nac-q">
+            <Input
+              id="nac-q"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault()
+                  cargarLista(1, { q: e.currentTarget.value })
+                }
+              }}
+              placeholder="PL-0001, NC-2026-000003, V-12345678, Pérez…"
+            />
+          </Campo>
+          <Campo label="Estado del registro" htmlFor="nac-estado">
+            <select
+              id="nac-estado"
+              value={estadoFiltro}
+              onChange={(e) => {
+                setEstadoFiltro(e.target.value)
+                cargarLista(1, { estado: e.target.value })
+              }}
+            >
+              <option value="">Todos</option>
+              {ESTADOS_REGISTRO.map(([valor, rotulo]) => (
+                <option key={valor} value={valor}>
+                  {rotulo}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Boton type="button" onClick={() => cargarLista(1, { q })}>
+            Buscar
+          </Boton>
+        </div>
+
         <table>
           <thead>
             <tr>
@@ -715,6 +815,7 @@ export default function CargaNacimientos({ usuario }) {
               <th>Peso</th>
               <th>Parto</th>
               <th>Madre (cédula)</th>
+              <th>Estado</th>
               <th>Centro</th>
               <th>CIE</th>
               <th>Acciones</th>
@@ -737,6 +838,9 @@ export default function CargaNacimientos({ usuario }) {
                 <td>{r.peso_gramos ? `${r.peso_gramos} g` : "—"}</td>
                 <td>{r.tipo_parto_label || r.tipo_parto}</td>
                 <td>{r.madre_cedula}</td>
+                <td>
+                  <span className={`etiqueta ${claseEstado(r.estado_registro)}`}>{etiquetaEstado(r.estado_registro)}</span>
+                </td>
                 <td>{r.organizacion_nombre || "—"}</td>
                 <td>
                   {r.cie10_detalle

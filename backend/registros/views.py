@@ -951,7 +951,12 @@ class NacimientoView(_RegistroAPI):
     modelo = Nacimiento
     serializer = NacimientoSerializer
     etiqueta = "nacimiento"
-    buscar = ["registro_numero", "numero_planilla", "madre_nombres", "madre_apellidos", "nino_nombres"]
+    buscar = [
+        "registro_numero", "numero_planilla", "numero_historia_clinica",
+        "madre_nombres", "madre_apellidos", "madre_cedula",
+        "padre_nombres", "padre_apellidos", "padre_cedula",
+        "nino_nombres", "nino_apellidos",
+    ]
     # §35: número físico y nombres para el filtro «solo con datos sospechosos».
     campo_numero = "numero_planilla"
     campos_nombre = ("nino_nombres", "madre_nombres", "padre_nombres")

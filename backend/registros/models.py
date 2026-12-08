@@ -195,9 +195,20 @@ class Nacimiento(RegistroConCIE):
         ("VIUDA", "Viuda"),
         ("UNION_LIBRE", "Unión libre"),
     ]
+    ESTADO_REGISTRO = [
+        ("BORRADOR", "Borrador"),
+        ("COMPLETO", "Completo"),
+        ("EN_CODIFICACION", "Enviado a codificación"),
+        ("CODIFICADO", "Codificado"),
+    ]
 
     registro_numero = models.CharField("Nº de registro", max_length=30, unique=True)
     lote_id = models.CharField("Lote de carga masiva", max_length=40, blank=True, db_index=True)
+    estado_registro = models.CharField(
+        "Estado del registro", max_length=16, choices=ESTADO_REGISTRO,
+        default="BORRADOR", db_index=True,
+        help_text="Borrador permite avance parcial; el cierre/envío a codificación exige la identificación mínima del EV-25.",
+    )
     hora_nacimiento = models.TimeField("Hora de nacimiento", null=True, blank=True)
     sexo = models.CharField("Sexo", max_length=1, choices=SEXO, default="F")
     peso_gramos = models.PositiveIntegerField("Peso al nacer (g)", null=True, blank=True)
@@ -286,6 +297,10 @@ class Nacimiento(RegistroConCIE):
         "territorio.DivisionTerritorial", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="nacimientos_padre_comunidad", verbose_name="Comunidad de residencia del padre",
     )
+    padre_no_declarado = models.BooleanField(
+        "Padre no declarado", default=False,
+        help_text="Marca explícita de la Sección III: distingue «no declarado» de «pendiente de capturar».",
+    )
 
     # --- Cabecera del certificado ---
     fecha_emision = models.DateField("Fecha de emisión", null=True, blank=True)
@@ -300,6 +315,9 @@ class Nacimiento(RegistroConCIE):
         "Nombre del responsable de la certificación", max_length=200, blank=True
     )
     certificador_cedula = models.CharField("Cédula del responsable de la certificación", max_length=20, blank=True)
+    certificador_cargo = models.CharField(
+        "Cargo del responsable de la certificación", max_length=100, blank=True, default=""
+    )
     certificador_matricula_mpps = models.CharField("Nº MSDS del responsable", max_length=30, blank=True)
     director_establecimiento = models.CharField("Director del establecimiento", max_length=200, blank=True)
 
@@ -313,6 +331,33 @@ class Nacimiento(RegistroConCIE):
         "Apellidos y nombres del registrador civil", max_length=200, blank=True, default=""
     )
     registrador_civil_cedula = models.CharField("Cédula del registrador civil", max_length=20, blank=True, default="")
+
+    def completitud_ev25(self):
+        """Indicador de completitud para la UI (no bloquea el guardado en borrador).
+
+        El CIE del recién nacido no cuenta: es la condición/morbilidad del RN y el
+        EV-25 no codifica causa de muerte. Los cinco controles son los del cierre.
+        """
+        checks = {
+            "identificacion": bool(
+                self.registro_numero and self.fecha_evento and (self.nino_nombres or self.madre_nombres)
+            ),
+            "nacimiento": bool(self.sexo and self.peso_gramos and self.edad_gestacional_semanas),
+            "madre": bool(self.madre_nombres and self.madre_apellidos and self.madre_cedula and self.madre_edad),
+            "ocurrencia": bool(self.sitio_nacimiento and (self.establecimiento or self.estado)),
+            "certificacion": bool(
+                (self.certificador_nombres or "").strip()
+                or (self.certificador_cedula or "").strip()
+                or (self.registrador_civil_nombres or "").strip()
+            ),
+        }
+        completos = sum(1 for v in checks.values() if v)
+        return {
+            "completos": completos,
+            "total": len(checks),
+            "porcentaje": round(completos * 100 / len(checks)),
+            "detalle": checks,
+        }
 
     class Meta:
         verbose_name = "Nacimiento"

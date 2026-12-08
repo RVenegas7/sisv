@@ -308,6 +308,97 @@ def validar_defuncion_ev14(datos, *, para_cerrar=False):
     return errores
 
 
+def validar_nacimiento_ev25(datos, *, instancia=None, para_cerrar=False):
+    """Valida coherencia del EV-25 sin revalidar el histórico.
+
+    El borrador es laxo; al cerrar se exige la identificación mínima (nunca el CIE:
+    el EV-25 no codifica causa de muerte, solo la condición del recién nacido).
+    Los rangos y la coherencia de fechas se revisan **solo sobre los campos que
+    vienen en la petición**, para que editar un registro legacy no lo rechace por
+    valores históricos que no se están tocando.
+    """
+    errores = {}
+    datos = datos if isinstance(datos, dict) else {}
+
+    def get(campo, default=None):
+        if campo in datos:
+            return datos[campo]
+        if instancia is not None:
+            return getattr(instancia, campo, default)
+        return default
+
+    def entero(campo, etiqueta, minimo, maximo):
+        if campo not in datos:
+            return None
+        valor = datos.get(campo)
+        if valor in (None, ""):
+            return None
+        try:
+            numero = int(valor)
+        except (TypeError, ValueError):
+            errores[campo] = f"{etiqueta} debe ser un número entero."
+            return None
+        if numero < minimo or numero > maximo:
+            errores[campo] = f"{etiqueta} debe estar entre {minimo} y {maximo}."
+            return None
+        return numero
+
+    entero("peso_gramos", "El peso al nacer", 200, 8000)
+    entero("edad_gestacional_semanas", "La semana de gestación", 20, 44)
+    entero("apgar_1m", "El Apgar de 1 minuto", 0, 10)
+    entero("apgar_5m", "El Apgar de 5 minutos", 0, 10)
+    entero("madre_edad", "La edad de la madre", 10, 60)
+    entero("folio", "El folio", 1, 10**9)
+    entero("acta", "El acta", 1, 10**9)
+
+    if "talla_cm" in datos and datos.get("talla_cm") not in (None, ""):
+        try:
+            talla = float(datos.get("talla_cm"))
+        except (TypeError, ValueError):
+            errores["talla_cm"] = "La talla debe ser un número."
+        else:
+            if talla < 20 or talla > 70:
+                errores["talla_cm"] = "La talla debe estar entre 20 y 70 cm."
+
+    # Parto múltiple: UNICO no admite gemelos y GEMELAR/TRIPLE/MULTIPLE los exige.
+    if "tipo_embarazo" in datos or "numero_gemelar" in datos:
+        tipo = (get("tipo_embarazo") or "").strip().upper()
+        gemelar = entero("numero_gemelar", "El número gemelar", 1, 4)
+        if tipo == "UNICO" and gemelar not in (None, 1):
+            errores["numero_gemelar"] = "Un embarazo único no puede tener número gemelar mayor que 1."
+        elif tipo in ("GEMELAR", "TRIPLE", "MULTIPLE"):
+            if gemelar is None:
+                errores.setdefault("numero_gemelar", "Indique el número gemelar del parto múltiple.")
+            else:
+                maximo = {"GEMELAR": 2, "TRIPLE": 3, "MULTIPLE": 4}[tipo]
+                if gemelar < 2 or gemelar > maximo:
+                    errores["numero_gemelar"] = (
+                        f"El número gemelar debe estar entre 2 y {maximo} para un embarazo {tipo.lower()}."
+                    )
+
+    fecha_evento = get("fecha_evento")
+    if "fecha_evento" in datos and fecha_evento:
+        if fecha_evento > datetime.date.today():
+            errores["fecha_evento"] = "La fecha de nacimiento no puede ser futura."
+    for campo, etiqueta in (("fecha_registro", "La fecha de inscripción"), ("fecha_emision", "La fecha de emisión")):
+        if campo in datos and datos.get(campo) and fecha_evento and datos.get(campo) < fecha_evento:
+            errores[campo] = f"{etiqueta} no puede ser anterior a la fecha de nacimiento."
+
+    if para_cerrar:
+        for campo, etiqueta in (
+            ("registro_numero", "Nº de registro"),
+            ("fecha_evento", "Fecha de nacimiento"),
+            ("sexo", "Sexo"),
+            ("madre_nombres", "Nombres de la madre"),
+            ("madre_apellidos", "Apellidos de la madre"),
+            ("madre_cedula", "Cédula de la madre"),
+            ("madre_edad", "Edad de la madre"),
+        ):
+            if not get(campo):
+                errores.setdefault(campo, f"{etiqueta} es obligatorio para cerrar el registro.")
+    return errores
+
+
 def confirmar_causa_defuncion(defuncion, *, version, codigo_input, usuario=None,
                               parte="I", linea="a", orden_en_linea=1, texto_medico="",
                               origen="MANUAL"):

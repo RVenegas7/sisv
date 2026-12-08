@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from .models import Defuncion, DefuncionCausa, FichaVigilancia, Nacimiento
-from .services import validar_defuncion_ev14, validar_seleccion_cie
+from .services import validar_defuncion_ev14, validar_nacimiento_ev25, validar_seleccion_cie
 
 
 def _validar_cie(attrs, partial, instance=None):
@@ -134,6 +134,7 @@ class NacimientoSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMix
     tipo_parto_label = serializers.CharField(source="get_tipo_parto_display", read_only=True)
     madre_residencia_territorio = serializers.SerializerMethodField()
     padre_residencia_territorio = serializers.SerializerMethodField()
+    completitud = serializers.SerializerMethodField()
 
     NIVELES_RESIDENCIA = {
         "madre_residencia_parroquia": "PARROQUIA",
@@ -146,6 +147,7 @@ class NacimientoSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMix
         model = Nacimiento
         fields = [
             "id", "registro_numero", "lote_id", "fecha_evento", "hora_nacimiento",
+            "estado_registro", "completitud",
             "sexo", "sexo_label", "peso_gramos", "talla_cm", "edad_gestacional_semanas",
             "tipo_parto", "tipo_parto_label", "tipo_embarazo", "numero_gemelar",
             "persona_atendio_parto", "nombre_persona_atendio",
@@ -160,12 +162,12 @@ class NacimientoSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMix
             "padre_nombres", "padre_apellidos", "padre_cedula", "padre_ocupacion", "padre_nacionalidad",
             "padre_pasaporte", "padre_residencia", "padre_residencia_pais",
             "padre_residencia_direccion", "padre_residencia_parroquia", "padre_residencia_comunidad",
-            "padre_residencia_territorio",
+            "padre_residencia_territorio", "padre_no_declarado",
             "libro", "folio", "acta",
             "fecha_registro", "registro_civil_nombre", "registrador_civil_nombres", "registrador_civil_cedula",
             "fecha_emision", "numero_planilla", "tipo_numero_certificado",
-            "certificador_nombres", "certificador_cedula", "certificador_matricula_mpps",
-            "director_establecimiento",
+            "certificador_nombres", "certificador_cedula", "certificador_cargo",
+            "certificador_matricula_mpps", "director_establecimiento",
             "version_cie", "cie10", "cie11", "cie10_detalle", "cie11_detalle", "creado_en",
             "cie10_legacy", "codificacion_pendiente", "cie11_sugerido", "cie11_sugerido_detalle",
             "sugerencia_codigo", "sugerencia_titulo", "sugerencia_origen",
@@ -183,6 +185,9 @@ class NacimientoSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMix
     def get_padre_residencia_territorio(self, obj):
         return _ubicacion_nombres(obj.residencia_ubicacion("padre"))
 
+    def get_completitud(self, obj):
+        return obj.completitud_ev25()
+
     def validate(self, attrs):
         _validar_cie(attrs, getattr(self, "partial", False), getattr(self, "instance", None))
         errores = {}
@@ -193,6 +198,14 @@ class NacimientoSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMix
             if nodo is not None and nodo.nivel != nivel:
                 etiqueta = "una parroquia" if nivel == "PARROQUIA" else "una comunidad"
                 errores[campo] = f"La residencia habitual se registra con {etiqueta} del territorio."
+
+        # El cierre se valida solo cuando la petición lo pide explícitamente: así una
+        # edición de codificación (PATCH sin `estado_registro`) no revalida el histórico.
+        estado = attrs.get("estado_registro")
+        para_cerrar = estado in ("COMPLETO", "EN_CODIFICACION", "CODIFICADO")
+        errores.update(
+            validar_nacimiento_ev25(attrs, instancia=getattr(self, "instance", None), para_cerrar=para_cerrar)
+        )
         if errores:
             raise serializers.ValidationError(errores)
         return attrs

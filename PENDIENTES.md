@@ -2263,6 +2263,26 @@ salvo tres cosas que el certificado sí pide y no había dónde guardarse. Se ag
   complemento y que el detalle de consulta incluya los campos). **Suite backend 248 OK** (245 → 248),
   `makemigrations --check` sin cambios, `npm run build` OK. Aplicada a PostgreSQL local.
 
+### 23.3.2 HECHO (08/12/2026): flujo del EV-25 (estado, borrador, búsqueda y parto múltiple)
+
+Auditoría contra las secciones del EV-25: el modelo ya cubría I–IV y el responsable. Faltaba el flujo
+y dos campos opcionales del impreso. Se agregó:
+
+| Cambio | Detalle |
+| --- | --- |
+| Modelo (`0018`) | `estado_registro` (BORRADOR/COMPLETO/EN_CODIFICACION/CODIFICADO), `certificador_cargo` y `padre_no_declarado` |
+| Completitud | `completitud_ev25`: identificación, nacimiento, madre, ocurrencia, certificación (el CIE **no** cuenta) |
+| Backfill (`0019`) | Histórico → `COMPLETO`; `CODIFICADO` si tenía `codificado_en`; `EN_CODIFICACION` si estaba pendiente |
+| Validación | `validar_nacimiento_ev25`: rangos, fechas y parto múltiple; cierre exige identificación mínima; solo campos enviados |
+| Búsqueda | cédulas y nombres de madre/padre/niño, apellidos del RN e historia clínica; filtro por estado |
+| UI | dos botones, badge, completitud, buscador, filtro, columna Estado, padre no declarado, cargo del certificador y Apgar solo si nació vivo |
+
+Decisiones: el nacimiento vivo **no** codifica causa de muerte (el CIE es la condición del RN y sigue
+la regla general); el legado queda `COMPLETO`; el cierre no exige nada nuevo frente al certificado
+mínimo salvo la coherencia; el parto múltiple se valida pero no se crea una entidad «parto».
+Pruebas: `registros/tests_nacimiento_ev25_estado.py` (15) y `utils/nacimiento.test.js` (10).
+Backend **489 OK**, frontend **54 OK**, `npm run build` OK, `makemigrations --check` sin cambios.
+
 ### 23.4 HECHO (02/10/2026): el Registro Semanal de Mortalidad Materna e Infantil, como reporte generado
 
 El anexo del telegrama **no** es el consolidado semanal de ENO (`vigilancia.ConsolidadoSemanal`,

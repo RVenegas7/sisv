@@ -465,7 +465,8 @@ main.contenido {
   transition: width 0.2s ease;
 }
 
-.buscador-defunciones {
+.buscador-defunciones,
+.buscador-nacimientos {
   display: flex;
   align-items: flex-end;
   gap: 0.75rem;
@@ -473,7 +474,8 @@ main.contenido {
   margin-bottom: 1rem;
 }
 
-.buscador-defunciones .campo:first-child {
+.buscador-defunciones .campo:first-child,
+.buscador-nacimientos .campo:first-child {
   flex: 1 1 320px;
 }
 

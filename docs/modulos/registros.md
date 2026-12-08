@@ -31,6 +31,29 @@ Reglas: **nada nuevo es obligatorio** y el ETL no se toca. El formulario (`Carga
 preselecciona Nacionalidad «Venezolana», Residencia «Venezuela» y Estado «Lara», deduce la
 nacionalidad del prefijo de la cédula y rotula «Sin información» los campos vacíos de la Sección I.
 
+#### Estado, borrador y cierre del EV-25 (08/12/2026)
+
+- `Nacimiento.estado_registro` (`BORRADOR|COMPLETO|EN_CODIFICACION|CODIFICADO`, migración `0018`) y
+  `completitud_ev25` con 5 controles: identificación, nacimiento, madre, ocurrencia y certificación.
+  La migración `0019` deja el histórico en `COMPLETO` (o `CODIFICADO`/`EN_CODIFICACION` si tenía
+  `codificado_en`/`codificacion_pendiente`) para no reabrir 438k certificados.
+- `validar_nacimiento_ev25` (`services.py`): el borrador es laxo; al **cerrar/enviar a codificación**
+  exige la identificación mínima (registro, fecha, sexo, madre con nombres/apellidos/cédula/edad).
+  Valida rangos (peso 200-8000 g, talla 20-70 cm, semanas 20-44, Apgar 0-10, madre 10-60, folio/acta
+  > 0), que `fecha_registro`/`fecha_emision` no sean anteriores al nacimiento y la regla de **parto
+  múltiple** (único sin gemelar; gemelar/triple/múltiple con número 2-4). Solo revisa los campos que
+  vienen en la petición, así editar un registro legacy no lo rechaza por valores viejos.
+- **El CIE del recién nacido no es causa de muerte**: es la condición/morbilidad del RN y sigue la
+  regla general del catálogo según la fecha. No cuenta en la completitud ni se agrega como exigencia
+  de causa al cierre.
+- Búsqueda `q` ampliada a planilla/registro, historia clínica, cédulas y nombres de madre, padre y
+  niño; filtro por `estado_registro`.
+- UI: dos botones (**Guardar borrador** / **Guardar y enviar a codificación**), badge de estado,
+  barra de completitud, buscador y filtro por estado, columna Estado, `padre_no_declarado`,
+  `certificador_cargo` y Apgar solo cuando nació vivo.
+- Pruebas: `registros/tests_nacimiento_ev25_estado.py` (15) y `frontend/src/utils/nacimiento.test.js`
+  (10).
+
 **Backfill:** `manage.py completar_nacimiento_legacy` (dry-run; `--ejecutar`;
 `--solo nombres|residencia|fecha_emision`) recupera `NAC_RNACIDO."NOMBRES"` (438.518),
 `NAC_MADRE."HRESIDENCIA"` (416.706, por nombre dentro del árbol) y
