@@ -5,6 +5,19 @@ import SelectTerritorial from "../components/SelectTerritorial"
 import CentroSelector from "../components/CentroSelector"
 import { Boton, Campo, Input, Seccion, Select, TextArea } from "../components/ui"
 import { SELECCION_CIE_VACIA, seleccionDesdeRegistro, useVersionCIE, validarCIE } from "../utils/cie"
+import {
+  ESTADOS_CIERRE,
+  ESTADOS_REGISTRO,
+  claseEstado,
+  completitudLocal,
+  etiquetaEstado,
+  lineasDesdeRegistro,
+  lineasVacias,
+  payloadLineas,
+  seccionesVisibles,
+  sincronizarPlanos,
+  validarCierreDefuncion,
+} from "../utils/defuncion"
 import { numeroRegistro, numeroVisible, tieneAmbosNumeros } from "../utils/numero"
 
 const VACIO = {
@@ -229,7 +242,7 @@ const OPCIONES = {
   ],
 }
 
-function validar(form, cieVersion, cieSeleccion) {
+function validar(form, cieVersion, cieSeleccion, lineas, destino = "BORRADOR") {
   const errores = {}
   for (const campo of REQUERIDOS) {
     if (!String(form[campo] ?? "").trim()) {
@@ -238,6 +251,9 @@ function validar(form, cieVersion, cieSeleccion) {
   }
   const errorCie = validarCIE(cieVersion, cieSeleccion)
   if (errorCie) errores.cie = errorCie
+  if (ESTADOS_CIERRE.includes(destino)) {
+    Object.assign(errores, validarCierreDefuncion(form, lineas))
+  }
   return errores
 }
 
@@ -247,9 +263,59 @@ function mostrarCIE(r) {
   return "—"
 }
 
+// Editor de las líneas del EV-14: Parte I (a–d) y Parte II (1–4). El texto plano
+// de la cabecera se sincroniza al guardar para no romper reportes ni importaciones.
+function EditorCausas({ lineas, cambiarLinea, errores }) {
+  const grupos = [
+    ["I", "Parte I — cadena causal (a, b, c, d)", ["a", "b", "c", "d"]],
+    ["II", "Parte II — otros estados patológicos (1 a 4)", ["1", "2", "3", "4"]],
+  ]
+  return (
+    <>
+      {grupos.map(([parte, titulo, numeros]) => (
+        <div key={parte} className="lineas-causa">
+          <h3 className="subseccion">{titulo}</h3>
+          {numeros.map((numero) => {
+            const linea = lineas.find((l) => l.parte === parte && l.linea === numero)
+            if (!linea) return null
+            const error = parte === "I" && numero === "a" ? errores.causa_directa : undefined
+            return (
+              <div key={`${parte}-${numero}`} className="linea-causa">
+                <span className="linea-etiqueta">{parte}-{numero}</span>
+                <Campo label={`Causa (línea ${numero})`} htmlFor={`causa-${parte}-${numero}`} error={error}>
+                  <TextArea
+                    id={`causa-${parte}-${numero}`}
+                    rows={2}
+                    value={linea.texto_medico}
+                    error={error}
+                    onChange={(e) => cambiarLinea(parte, numero, "texto_medico", e.target.value)}
+                    placeholder={parte === "I" && numero === "a" ? "Causa inmediata" : ""}
+                  />
+                </Campo>
+                <Campo label="Código CIE / clúster (opcional)" htmlFor={`cluster-${parte}-${numero}`}>
+                  <Input
+                    id={`cluster-${parte}-${numero}`}
+                    value={linea.codigo_cluster}
+                    onChange={(e) => cambiarLinea(parte, numero, "codigo_cluster", e.target.value)}
+                    placeholder="5C70.0, 5A11/BA41.Z…"
+                  />
+                </Campo>
+                {linea.es_causa_basica && <span className="etiqueta basica">Causa básica confirmada</span>}
+              </div>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
+}
+
 export default function CargaDefunciones({ usuario }) {
   const permisos = usuario?.permisos || {}
   const [form, setForm] = useState(VACIO)
+  const [lineas, setLineas] = useState(lineasVacias)
+  const [estadoRegistro, setEstadoRegistro] = useState("BORRADOR")
+  const secciones = seccionesVisibles(form)
   const sexoFemenino = form.sexo === "F"
   const {
     version: cieVersion,
@@ -266,9 +332,20 @@ export default function CargaDefunciones({ usuario }) {
   const [anioLista, setAnioLista] = useState(ANIO_ACTUAL)
   const [soloPendientes, setSoloPendientes] = useState(false)
   const [soloSospechosos, setSoloSospechosos] = useState(false)
+  const [q, setQ] = useState("")
+  const [estadoFiltro, setEstadoFiltro] = useState("")
   const [editandoId, setEditandoId] = useState(null)
 
-  async function cargarLista(pagina = 1, anio = anioLista, pendientes = soloPendientes, sospechosos = soloSospechosos) {
+  const completitud = completitudLocal(form, lineas)
+
+  async function cargarLista(pagina = 1, opciones = {}) {
+    const {
+      anio = anioLista,
+      pendientes = soloPendientes,
+      sospechosos = soloSospechosos,
+      q: texto = q,
+      estado: estadoSel = estadoFiltro,
+    } = opciones
     try {
       const resp = await listarDefunciones({
         pagina,
@@ -276,6 +353,8 @@ export default function CargaDefunciones({ usuario }) {
         anio,
         ...(pendientes ? { pendientes: 1 } : {}),
         ...(sospechosos ? { sospechosos: 1 } : {}),
+        ...(texto.trim() ? { q: texto.trim() } : {}),
+        ...(estadoSel ? { estado_registro: estadoSel } : {}),
       })
       setLista(resp.items)
       setPaginacion(resp.pagination)
@@ -311,9 +390,19 @@ export default function CargaDefunciones({ usuario }) {
     setForm((f) => ({ ...f, [campo]: valor }))
   }
 
+  function cambiarLinea(parte, linea, campo, valor) {
+    setLineas((actual) =>
+      actual.map((l) =>
+        l.parte === parte && l.linea === linea ? { ...l, [campo]: valor } : l,
+      ),
+    )
+  }
+
   function cancelarEdicion() {
     setEditandoId(null)
     setForm(VACIO)
+    setLineas(lineasVacias())
+    setEstadoRegistro("BORRADOR")
     setErrores({})
     setEstado({ tipo: "", texto: "" })
     setCieSeleccion(SELECCION_CIE_VACIA)
@@ -322,7 +411,10 @@ export default function CargaDefunciones({ usuario }) {
   }
 
   async function cargarEdicion(reg) {
-    setForm({ ...VACIO, ...reg })
+    const formCargado = { ...VACIO, ...reg }
+    setForm(formCargado)
+    setLineas(lineasDesdeRegistro(reg))
+    setEstadoRegistro(reg.estado_registro || "BORRADOR")
     setEditandoId(reg.id)
     setErrores({})
     setEstado({ tipo: "info", texto: `Editando certificado #${reg.id}.` })
@@ -347,18 +439,23 @@ export default function CargaDefunciones({ usuario }) {
     }
   }
 
-  async function enviar(e) {
-    e.preventDefault()
-    const erroresForm = validar(form, cieVersion, cieSeleccion)
+  async function enviar(e, destino = "BORRADOR") {
+    if (e?.preventDefault) e.preventDefault()
+    // Un certificado ya codificado no vuelve a borrador al editar sus líneas.
+    const destinoFinal = estadoRegistro === "CODIFICADO" ? "CODIFICADO" : destino
+    const erroresForm = validar(form, cieVersion, cieSeleccion, lineas, destinoFinal)
     setErrores(erroresForm)
     if (Object.keys(erroresForm).length) {
       setEstado({ tipo: "error", texto: "Corrija los campos marcados en rojo." })
       return
     }
-    setEstado({ tipo: "info", texto: "Enviando registro…" })
+    setEstado({ tipo: "info", texto: destinoFinal === "BORRADOR" ? "Guardando borrador…" : "Enviando a codificación…" })
     try {
       const payload = {
         ...form,
+        ...sincronizarPlanos(lineas, form),
+        causas_detalle: payloadLineas(lineas),
+        estado_registro: destinoFinal,
         version_cie: cieVersion,
         organizacion:
           usuario?.organizacion?.nivel === "CENTRO" ? usuario.organizacion.id : form.organizacion ?? null,
@@ -369,7 +466,7 @@ export default function CargaDefunciones({ usuario }) {
       }
       if (editandoId) {
         await actualizarDefuncion(editandoId, payload)
-        setEstado({ tipo: "ok", texto: `Certificado #${editandoId} actualizado.` })
+        setEstado({ tipo: "ok", texto: `Certificado #${editandoId} guardado como ${etiquetaEstado(destinoFinal).toLowerCase()}.` })
       } else {
         const creado = await crearDefuncion(payload)
         setEstado({ tipo: "ok", texto: `Certificado creado: ${numeroVisible(creado)} #${creado.id}` })
@@ -386,6 +483,15 @@ export default function CargaDefunciones({ usuario }) {
       <header className="cabecera-pagina">
         <h1>Registro de Defunciones</h1>
         <p>Certificado de Defunción (EV-14) - SISV. La causa básica se clasifica contra CIE-10 (histórico) o CIE-11 (actual) según la fecha.</p>
+        <div className="barra-estado-ev14">
+          <span className={`etiqueta ${claseEstado(estadoRegistro)}`}>{etiquetaEstado(estadoRegistro)}</span>
+          <span className="ayuda">
+            Completitud EV-14: <strong>{completitud.completos}/{completitud.total}</strong> ({completitud.porcentaje} %)
+          </span>
+          <span className="barra-completitud" aria-hidden="true">
+            <span style={{ width: `${completitud.porcentaje}%` }} />
+          </span>
+        </div>
       </header>
 
       {estado.tipo && (
@@ -403,7 +509,7 @@ export default function CargaDefunciones({ usuario }) {
         </div>
       )}
 
-      <form className="formulario" onSubmit={enviar} noValidate>
+      <form className="formulario" onSubmit={(e) => enviar(e, "BORRADOR")} noValidate>
         {!permisos.puede_escribir && (
           <div className="aviso aviso-info">
             Su rol (<strong>{usuario?.rol_label}</strong>) es de solo lectura: no está habilitada la carga de certificados.
@@ -549,6 +655,13 @@ export default function CargaDefunciones({ usuario }) {
             <input type="checkbox" checked={form.es_muerte_fetal} onChange={(e) => cambiar("es_muerte_fetal", e.target.checked)} />
             Es muerte fetal
           </label>
+          {!secciones.menores && (
+            <p className="ayuda subseccion">
+              Se habilita para menores de un año o muerte fetal. Con la edad o la fecha de nacimiento cargada se
+              activa solo; si aún no hay edad, puede completarse igual.
+            </p>
+          )}
+          <fieldset className="subbloque" disabled={!secciones.menores}>
           <Campo label="Peso al nacer (g)" htmlFor="peso_nacer_gramos">
             <Input id="peso_nacer_gramos" type="number" min="0" value={form.peso_nacer_gramos} onChange={(e) => cambiar("peso_nacer_gramos", e.target.value)} />
           </Campo>
@@ -588,12 +701,16 @@ export default function CargaDefunciones({ usuario }) {
               <Select id="madre_puerperio" opciones={OPCIONES.PERIODO_PUERPERIO} value={form.madre_puerperio} onChange={(e) => cambiar("madre_puerperio", e.target.value)} />
             </Campo>
           </fieldset>
+          </fieldset>
         </Seccion>
 
         <Seccion titulo="3.b Sección III-IV — Muerte en mujeres en edad fértil (solo sexo femenino)">
-          <fieldset className="subbloque" disabled={!sexoFemenino}>
-            {!sexoFemenino && (
-              <p className="ayuda subseccion">Solo se diligencia para el sexo femenino; al elegir Masculino o Indeterminado queda deshabilitado.</p>
+          <fieldset className="subbloque" disabled={!secciones.fertil}>
+            {!secciones.fertil && (
+              <p className="ayuda subseccion">
+                Solo se diligencia para sexo femenino en edad fértil (10 a 49 años); con sexo masculino o
+                edad fuera de ese rango queda deshabilitado.
+              </p>
             )}
             <Campo label="Nº de gestas tenidas" htmlFor="fertil_numero_gestas">
               <Input id="fertil_numero_gestas" type="number" min="0" value={form.fertil_numero_gestas} onChange={(e) => cambiar("fertil_numero_gestas", e.target.value)} />
@@ -630,27 +747,27 @@ export default function CargaDefunciones({ usuario }) {
           <Campo label="Manera de morir" htmlFor="manera_de_morir">
             <Select id="manera_de_morir" opciones={OPCIONES.MANERA_DE_MORIR} value={form.manera_de_morir} onChange={(e) => cambiar("manera_de_morir", e.target.value)} />
           </Campo>
-          <Campo label="Fecha del hecho violento" htmlFor="fecha_hecho_violento">
-            <Input id="fecha_hecho_violento" type="date" value={form.fecha_hecho_violento} onChange={(e) => cambiar("fecha_hecho_violento", e.target.value)} />
-          </Campo>
-          <Campo label="Hora del hecho violento" htmlFor="hora_hecho_violento">
-            <Input id="hora_hecho_violento" type="time" value={form.hora_hecho_violento} onChange={(e) => cambiar("hora_hecho_violento", e.target.value)} />
-          </Campo>
-          <Campo label="Breve descripción del hecho violento" htmlFor="descripcion_hecho_violento">
-            <Input id="descripcion_hecho_violento" value={form.descripcion_hecho_violento} onChange={(e) => cambiar("descripcion_hecho_violento", e.target.value)} />
-          </Campo>
+          <fieldset className="subbloque" disabled={!secciones.violenta}>
+            {!secciones.violenta && (
+              <p className="ayuda subseccion">
+                Se habilita cuando la manera de morir es accidente, agresión, autoinfligida, no determinada
+                o estudio forense.
+              </p>
+            )}
+            <Campo label="Fecha del hecho violento" htmlFor="fecha_hecho_violento">
+              <Input id="fecha_hecho_violento" type="date" value={form.fecha_hecho_violento} onChange={(e) => cambiar("fecha_hecho_violento", e.target.value)} />
+            </Campo>
+            <Campo label="Hora del hecho violento" htmlFor="hora_hecho_violento">
+              <Input id="hora_hecho_violento" type="time" value={form.hora_hecho_violento} onChange={(e) => cambiar("hora_hecho_violento", e.target.value)} />
+            </Campo>
+            <Campo label="Breve descripción del hecho violento" htmlFor="descripcion_hecho_violento">
+              <Input id="descripcion_hecho_violento" value={form.descripcion_hecho_violento} onChange={(e) => cambiar("descripcion_hecho_violento", e.target.value)} />
+            </Campo>
+          </fieldset>
         </Seccion>
 
         <Seccion titulo="5. Sección VI — Certificación médica">
-          <Campo label="Causa inmediata (línea a)" htmlFor="causa_directa">
-            <Input id="causa_directa" value={form.causa_directa} onChange={(e) => cambiar("causa_directa", e.target.value)} />
-          </Campo>
-          <Campo label="Causas antecedentes (línea b, c, d)" htmlFor="causa_antecedentes">
-            <Input id="causa_antecedentes" value={form.causa_antecedentes} onChange={(e) => cambiar("causa_antecedentes", e.target.value)} />
-          </Campo>
-          <Campo label="Otros estados patológicos" htmlFor="otros_estados_patologicos">
-            <Input id="otros_estados_patologicos" value={form.otros_estados_patologicos} onChange={(e) => cambiar("otros_estados_patologicos", e.target.value)} />
-          </Campo>
+          <EditorCausas lineas={lineas} cambiarLinea={cambiarLinea} errores={errores} />
           <h3 className="subseccion">Causa de muerte (como la describe el médico)</h3>
           <Campo label="Causa descrita por el médico" htmlFor="causa_descrita_medico">
             <TextArea id="causa_descrita_medico" value={form.causa_descrita_medico} onChange={(e) => cambiar("causa_descrita_medico", e.target.value)} />
@@ -814,7 +931,19 @@ export default function CargaDefunciones({ usuario }) {
         </fieldset>
 
         <div className="pie-form">
-          <Boton disabled={!permisos.puede_escribir}>{editandoId ? "Guardar cambios del certificado" : "Guardar certificado de defunción"}</Boton>
+          <Boton type="submit" disabled={!permisos.puede_escribir}>
+            Guardar borrador
+          </Boton>
+          <Boton
+            type="button"
+            disabled={!permisos.puede_escribir || estadoRegistro === "CODIFICADO"}
+            onClick={(e) => enviar(e, "EN_CODIFICACION")}
+          >
+            Guardar y enviar a codificación
+          </Boton>
+          <span className="ayuda">
+            El borrador permite avanzar por partes; enviar a codificación exige los campos clave y la causa I-a.
+          </span>
         </div>
       </form>
 
@@ -829,7 +958,7 @@ export default function CargaDefunciones({ usuario }) {
                 onChange={(e) => {
                   const v = e.target.checked
                   setSoloPendientes(v)
-                  cargarLista(1, anioLista, v)
+                  cargarLista(1, { pendientes: v })
                 }}
               />
               Solo pendientes de codificación ({paginacion?.total ?? lista.length})
@@ -841,7 +970,7 @@ export default function CargaDefunciones({ usuario }) {
                 onChange={(e) => {
                   const v = e.target.checked
                   setSoloSospechosos(v)
-                  cargarLista(1, anioLista, soloPendientes, v)
+                  cargarLista(1, { sospechosos: v })
                 }}
               />
               Solo con datos sospechosos
@@ -853,7 +982,7 @@ export default function CargaDefunciones({ usuario }) {
               onChange={(e) => {
                 const v = e.target.value === "todos" ? "todos" : Number(e.target.value)
                 setAnioLista(v)
-                cargarLista(1, v)
+                cargarLista(1, { anio: v })
               }}
             >
               {ANIOS_DISPONIBLES.map((a) => (
@@ -865,6 +994,44 @@ export default function CargaDefunciones({ usuario }) {
             </select>
           </div>
         </div>
+
+        <div className="buscador-defunciones">
+          <Campo label="Buscar por Nº de impreso/certificado, correlativo, cédula o nombres" htmlFor="def-q">
+            <Input
+              id="def-q"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault()
+                  cargarLista(1)
+                }
+              }}
+              placeholder="5143453, DEF-2026-000003, V-12345678, Pérez…"
+            />
+          </Campo>
+          <Campo label="Estado del registro" htmlFor="def-estado">
+            <select
+              id="def-estado"
+              value={estadoFiltro}
+              onChange={(e) => {
+                setEstadoFiltro(e.target.value)
+                cargarLista(1, { estado: e.target.value })
+              }}
+            >
+              <option value="">Todos</option>
+              {ESTADOS_REGISTRO.map(([valor, rotulo]) => (
+                <option key={valor} value={valor}>
+                  {rotulo}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Boton type="button" onClick={() => cargarLista(1)}>
+            Buscar
+          </Boton>
+        </div>
+
         <table>
           <thead>
             <tr>
@@ -876,6 +1043,7 @@ export default function CargaDefunciones({ usuario }) {
               <th>Municipio</th>
               <th>CIE</th>
               <th>Centro</th>
+              <th>Estado EV-14</th>
               <th>Codificación</th>
               <th>Acciones</th>
             </tr>
@@ -896,6 +1064,14 @@ export default function CargaDefunciones({ usuario }) {
                 <td>{r.municipio || "—"}</td>
                 <td>{mostrarCIE(r)}</td>
                 <td>{r.organizacion_nombre || "—"}</td>
+                <td>
+                  <span className={`etiqueta ${claseEstado(r.estado_registro)}`}>
+                    {etiquetaEstado(r.estado_registro)}
+                  </span>
+                  {r.completitud && (
+                    <span className="ref-secundaria">{r.completitud.porcentaje} % completo</span>
+                  )}
+                </td>
                 <td>
                   {r.codificacion_pendiente ? <span className="etiqueta">Pendiente</span> : <span>OK</span>}
                 </td>

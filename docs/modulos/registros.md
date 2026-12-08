@@ -52,6 +52,27 @@ Reglas: nada nuevo es obligatorio y **`embarazo_o_puerperio` no se toca** (lo le
 `conciliar_mm`; el bloque de la madre es respaldo, no reemplazo). `CargaDefunciones.jsx` está
 reorganizado con esos rótulos. Pruebas: `DefuncionEV14Tests`.
 
+#### Líneas de causa, estado y borrador (Fases A-F, 07-08/12/2026)
+
+- `DefuncionCausa` guarda la **Parte I (a-d)** y la **Parte II (1-4)** por línea, con el código
+  normalizado/clúster (`codigo_cluster`) y el tallo del catálogo (`cie10_tallo`/`cie11_tallo`).
+  La cabecera conserva además `causa_basica_cluster` y `causa_basica_linea` (una sola causa básica
+  por defunción, constraint `uniq_causa_basica_por_defuncion`).
+- `Defuncion.estado_registro` (`BORRADOR|COMPLETO|EN_CODIFICACION|CODIFICADO`) y `completitud`
+  (5 controles: identificación, fallecido, ocurrencia, causa, certificador). En **borrador** la
+  validación es laxa; al **enviar a codificación/cerrar** se exigen los campos clave y la causa I-a
+  (`validar_defuncion_ev14`), tanto en serializer como en UI (`utils/defuncion.js`).
+- La UI (`CargaDefunciones.jsx`) tiene editor de las 8 líneas, búsqueda rápida por impreso,
+  correlativo, cédula o nombres, filtro por estado, indicador de completitud y dos botones
+  («Guardar borrador» / «Guardar y enviar a codificación»). Las secciones se activan por contexto:
+  menores de un año/fetal, edad fértil (mujeres 10-49) y muerte violenta.
+- La cabecera plana (`causa_directa`, `causa_antecedentes`, `otros_estados_patologicos`) se
+  sincroniza desde las líneas para no romper reportes. Si el certificado solo traía texto legacy,
+  se vuelca en la fila I-a/I-b/II-1 y **nunca se borra** por guardar sin líneas.
+- Editar un certificado no degrada la causa básica confirmada: su fila no se borra y conserva
+  clúster y marca; solo se reemplazan las líneas no confirmadas.
+- Pruebas: `registros/tests_defuncion_causas.py` (10) y `utils/defuncion.test.js` (16).
+
 **`edad`/`edad_unidad` son la fuente primaria de la edad del fallecido:** el ETL las lee de
 `CERTIFICADO."EDAD"`/`"TIPOEDAD"` (`A/M/D/H`) y `edad_unidad` admite `HORAS` (migración `0013`). El
 histórico se rellena con `manage.py completar_edad_defuncion [--ejecutar]` (solo `edad IS NULL`,

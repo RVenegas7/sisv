@@ -976,10 +976,17 @@ class DefuncionView(_RegistroAPI):
     campos_nombre = ("fallecido_nombres", "madre_nombres")
 
     def _guardar_causas_detalle(self, defuncion, causas):
+        """Reemplaza las líneas EV-14 sin tocar la causa básica ya confirmada.
+
+        La fila marcada `es_causa_basica` nunca se borra y conserva su marca aunque
+        el formulario vuelva a enviar la misma línea: el clúster confirmado es el
+        que se envió al central y no puede degradarse al editar el certificado.
+        """
         if causas is None or not isinstance(causas, list):
             return
         from registros.models import DefuncionCausa
-        DefuncionCausa.objects.filter(defuncion=defuncion, es_causa_basica=False).delete()
+        basica = DefuncionCausa.objects.filter(defuncion=defuncion, es_causa_basica=True).first()
+        claves = set()
         for item in causas:
             if not isinstance(item, dict):
                 continue
@@ -987,33 +994,59 @@ class DefuncionView(_RegistroAPI):
             linea = str(item.get("linea") or "").strip().lower()
             if not parte or not linea:
                 continue
+            try:
+                orden = int(item.get("orden_en_linea") or 1)
+            except (TypeError, ValueError):
+                orden = 1
+            claves.add((parte, linea, orden))
+            es_basica = bool(
+                basica
+                and basica.parte == parte
+                and basica.linea == linea
+                and basica.orden_en_linea == orden
+            )
+            defaults = {
+                "texto_medico": item.get("texto_medico") or "",
+                "sistema_cie": (item.get("sistema_cie") or defuncion.version_cie or "CIE11").upper(),
+                "cie10_tallo_id": item.get("cie10_tallo") or None,
+                "cie11_tallo_id": item.get("cie11_tallo") or None,
+                "codigo_cluster": (item.get("codigo_cluster") or "")[:120],
+                "origen_dato": (item.get("origen_dato") or "MANUAL").upper(),
+            }
+            if es_basica:
+                # No se degrada la básica; su clúster lo fija la confirmación.
+                defaults.pop("codigo_cluster")
             DefuncionCausa.objects.update_or_create(
                 defuncion=defuncion,
                 parte=parte,
                 linea=linea,
-                orden_en_linea=int(item.get("orden_en_linea") or 1),
-                defaults={
-                    "texto_medico": item.get("texto_medico") or "",
-                    "sistema_cie": (item.get("sistema_cie") or defuncion.version_cie or "CIE11").upper(),
-                    "cie10_tallo_id": item.get("cie10_tallo") or None,
-                    "cie11_tallo_id": item.get("cie11_tallo") or None,
-                    "codigo_cluster": (item.get("codigo_cluster") or "")[:120],
-                    "es_causa_basica": False,
-                    "origen_dato": (item.get("origen_dato") or "MANUAL").upper(),
-                },
+                orden_en_linea=orden,
+                defaults={**defaults, "es_causa_basica": es_basica},
             )
+        # Solo se eliminan las líneas no confirmadas que el formulario ya no trae.
+        for causa in DefuncionCausa.objects.filter(defuncion=defuncion, es_causa_basica=False):
+            if (causa.parte, causa.linea, causa.orden_en_linea) not in claves:
+                causa.delete()
 
     def post(self, request):
-        resp = super().post(request)
-        if resp.status_code in (200, 201):
-            try:
-                data = resp.data.get("data") or {}
-                obj = Defuncion.objects.filter(pk=data.get("id")).first()
-                if obj and isinstance(request.data, dict):
-                    self._guardar_causas_detalle(obj, request.data.get("causas_detalle"))
-            except Exception:
-                pass
-        return resp
+        from django.db import transaction
+
+        with transaction.atomic():
+            resp = super().post(request)
+            if resp.status_code not in (200, 201):
+                return resp
+            data = resp.data.get("data") or {}
+            obj = Defuncion.objects.filter(pk=data.get("id")).first()
+            if obj and isinstance(request.data, dict):
+                self._guardar_causas_detalle(obj, request.data.get("causas_detalle"))
+                # La respuesta del alta se re-serializa para incluir las líneas EV-14
+                # que se acaban de guardar (el serializer de `super().post` es previo).
+                return ok(
+                    DefuncionSerializer(obj).data,
+                    resp.data.get("message", "Defunción creada"),
+                    status=resp.status_code,
+                )
+            return resp
 
     def patch(self, request, pk=None):
         causas = request.data.get("causas_detalle") if isinstance(request.data, dict) else None

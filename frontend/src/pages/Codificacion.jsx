@@ -12,6 +12,7 @@ import DetalleCertificado from "../components/DetalleCertificado"
 import SeccionCIE from "../components/SeccionCIE"
 import { Boton, Campo, Input, Select } from "../components/ui"
 import { seleccionDesdeRegistro, validarCIE } from "../utils/cie"
+import { claseEstado, etiquetaEstado } from "../utils/defuncion"
 
 const MODULOS = [
   ["defunciones", "Defunciones"],
@@ -370,6 +371,9 @@ export default function Codificacion({ usuario }) {
                 <span className="etiqueta">Confirmado</span> por{" "}
                 <strong>{consulta.registro.codificado_por_nombre || "—"}</strong> el{" "}
                 {new Date(consulta.registro.codificado_en).toLocaleString()}
+                {consulta.registro.causa_basica_cluster && (
+                  <> · Clúster: <strong>{consulta.registro.causa_basica_cluster}</strong></>
+                )}
               </p>
             ) : (
               <p className="ayuda" style={{ margin: "0.2rem 0 0" }}>
@@ -511,6 +515,11 @@ export default function Codificacion({ usuario }) {
             <h2>
               {codigo(modulo, seleccionado)} — {nombres(modulo, seleccionado)}
               <span className="etiqueta">{seleccionado.version_cie}</span>
+              {seleccionado.estado_registro && (
+                <span className={`etiqueta ${claseEstado(seleccionado.estado_registro)}`}>
+                  {etiquetaEstado(seleccionado.estado_registro)}
+                </span>
+              )}
             </h2>
             <p className="ayuda" style={{ margin: 0 }}>
               Evento: {seleccionado.fecha_evento} · {seleccionado.organizacion_nombre || "Sin organización"}

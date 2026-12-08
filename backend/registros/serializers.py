@@ -276,17 +276,51 @@ class DefuncionSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMixi
         _validar_cie(attrs, getattr(self, "partial", False), getattr(self, "instance", None))
         estado = attrs.get("estado_registro", getattr(getattr(self, "instance", None), "estado_registro", "BORRADOR"))
         para_cerrar = estado in ("COMPLETO", "EN_CODIFICACION", "CODIFICADO")
-        # En borrador no forzamos cierre EV-14; en envío/cierre sí.
+        # `causas_detalle` es de solo lectura para DRF (se guarda en la vista), así
+        # que el cierre EV-14 se valida contra el cuerpo original de la petición.
         datos = {}
         if self.instance:
             for name in self.fields:
                 if hasattr(self.instance, name):
                     datos[name] = getattr(self.instance, name)
         datos.update(attrs)
+        causas = getattr(self, "initial_data", {}).get("causas_detalle") if hasattr(self, "initial_data") else None
+        if isinstance(causas, list):
+            self._validar_estructura_causas(causas)
+            datos["causas_detalle"] = causas
         errores = validar_defuncion_ev14(datos, para_cerrar=para_cerrar)
         if errores:
             raise serializers.ValidationError(errores)
         return attrs
+
+    @staticmethod
+    def _validar_estructura_causas(causas):
+        errores = []
+        vistos = set()
+        for i, item in enumerate(causas):
+            if not isinstance(item, dict):
+                errores.append({i: "La línea de causa debe ser un objeto."})
+                continue
+            parte = (item.get("parte") or "").strip().upper()
+            linea = str(item.get("linea") or "").strip().lower()
+            if parte not in ("I", "II"):
+                errores.append({i: "parte debe ser I o II."})
+            elif (parte == "I" and linea not in {"a", "b", "c", "d"}) or (
+                parte == "II" and linea not in {"1", "2", "3", "4"}
+            ):
+                errores.append({i: f"Línea {linea!r} no válida para la parte {parte}."})
+            try:
+                orden = int(item.get("orden_en_linea") or 1)
+            except (TypeError, ValueError):
+                orden = 0
+            if orden < 1:
+                errores.append({i: "orden_en_linea debe ser un entero positivo."})
+            clave = (parte, linea, orden)
+            if clave in vistos:
+                errores.append({i: f"Línea repetida: parte {parte}, línea {linea}, orden {orden}."})
+            vistos.add(clave)
+        if errores:
+            raise serializers.ValidationError({"causas_detalle": errores})
 
 
 class FichaVigilanciaSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMixin, serializers.ModelSerializer):
@@ -317,27 +351,9 @@ class FichaVigilanciaSerializer(_VaciosANullMixin, _CIEDetalleMixin, _Organizaci
             "codificado_por", "codificado_por_nombre", "codificado_en",
             "transcrito_por", "transcrito_por_nombre", "transcrito_en", "transcrito_legacy",
             "organizacion", "organizacion_id", "organizacion_nombre", "organizacion_nivel",
-            "causa_basica_cluster", "causa_basica_linea", "estado_registro",
-            "causas_detalle", "completitud",
         ]
-        read_only_fields = ["transcrito_por", "transcrito_en", "transcrito_legacy", "causa_basica_linea"]
-
-    def get_completitud(self, obj):
-        fn = getattr(obj, "completitud_ev14", None)
-        return fn() if fn else None
+        read_only_fields = ["transcrito_por", "transcrito_en", "transcrito_legacy"]
 
     def validate(self, attrs):
         _validar_cie(attrs, getattr(self, "partial", False), getattr(self, "instance", None))
-        estado = attrs.get("estado_registro", getattr(getattr(self, "instance", None), "estado_registro", "BORRADOR"))
-        para_cerrar = estado in ("COMPLETO", "EN_CODIFICACION", "CODIFICADO")
-        # En borrador no forzamos cierre EV-14; en envío/cierre sí.
-        datos = {}
-        if self.instance:
-            for name in self.fields:
-                if hasattr(self.instance, name):
-                    datos[name] = getattr(self.instance, name)
-        datos.update(attrs)
-        errores = validar_defuncion_ev14(datos, para_cerrar=para_cerrar)
-        if errores:
-            raise serializers.ValidationError(errores)
         return attrs

@@ -5552,3 +5552,21 @@ código en el legacy: solo se marcan pendientes con `--marcar-violentas` (decisi
 - **Limitación actual:** SISV confirma un código de catálogo (FK). Para un cluster, la sugerencia
   muestra el cluster completo pero la confirmación guarda el tallo resoluble; el cluster queda
   preservado en `sugerencia_json`/CSV hasta soportar postcoordinación.
+
+### 52.8 Fases E y F del EV-14 cerradas (08/12/2026)
+
+- **Frontend (E):** `CargaDefunciones.jsx` edita la Parte I (a-d) y la Parte II (1-4) como líneas
+  (`causas_detalle`), con búsqueda rápida (impreso, correlativo, cédula, nombres), filtro por
+  `estado_registro`, indicador de completitud y botones **Guardar borrador** / **Guardar y enviar a
+  codificación**. `utils/defuncion.js` concentra reglas puras (completitud, validación de cierre,
+  secciones condicionales, mapeo de líneas) para poder probarlas. `Codificacion.jsx` muestra estado
+  y clúster confirmado; la consulta ya los veía vía `presentacion.detalle_certificado`.
+- **Backend:** el POST re-serializa tras guardar las líneas (antes devolvía `causas_detalle` vacío
+  aunque las hubiera guardado). El cierre valida `causas_detalle` contra el cuerpo original (DRF lo
+  trata como solo lectura) y la estructura de las líneas (parte/línea/orden/duplicados).
+  `_guardar_causas_detalle` ya no degrada la causa básica confirmada ni borra su fila.
+- **Corrección de arrastre:** la Fase A-D había aplicado por error los campos y la validación de
+  defunciones a `FichaVigilanciaSerializer` (campos inexistentes en el modelo). Se restauró; la
+  suite completa volvió a pasar.
+- **Pruebas (F):** `registros/tests_defuncion_causas.py` (10 casos) y `utils/defuncion.test.js`
+  (16 casos). Backend **474 pruebas OK**; frontend **44 OK** y `npm run build` OK.
