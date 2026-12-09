@@ -117,6 +117,30 @@ casa, 1 usuario y 3.958 registradores. Sirve para contar certificados, no para c
 Lo demás del ETL quedó completo: `completar_numero_certificado` al 100 % (193.679) y `numero_planilla`
 441.546/441.976 (las 430 restantes vienen sin planilla del legacy).
 
+## Estado del espejo al 09/12/2026 (refresco en la oficina)
+
+`exp` del 09/12 09:36 (SISMAI 1,1 GB · HISTORICO 96 MB · INBDLAR1 y TEMP 3 MB), importado con
+`DUMPDIR=respaldo/respaldos_sismai/20261209` y un `WORK` nuevo; los rechazos por semántica BYTE se
+repararon en **2 vueltas** (22 columnas / 14 tablas) y la verificación quedó **348/348 tablas sin
+diferencias**.
+
+- `CERTNACIMIENTO` **442.590** (último certificado 09/12 09:28), `CASOS_MMI` **10.860**.
+- ETL completo y repetido (segunda pasada con **0 altas**): nacimientos **442.277** (+301),
+  defunciones **193.939** (+260), fichas **23.269** (MI 10.109 / MM 749 / violenta 12.409),
+  consolidados ENO **92.715** (+256), EPI-15 **21.983** (+28), registradores **3.966** (+8),
+  organizaciones **995** (sin cambios), CIE pendientes **52.694** (+260).
+- Dump para casa: `descarga/sis_salud_db_2026-12-09.dump` (221 MB) + `SHA256SUMS_2026-12-09.txt`.
+- Respaldo previo de la BD de la oficina: `respaldo/pre_refresco_20261209.dump`.
+
+### Tercer fallo (09/12/2026): `IMP-00030` al reutilizar `WORK`
+
+`imp` escribe su log en el directorio actual (`/tmp/dmp`). Si se reutiliza el `WORK` de una corrida
+anterior, el `docker cp "$WORK/."` vuelve a copiar los `imp_*.log` del host, que quedan con otro uid;
+`imp` (usuario `oracle`) no puede sobrescribirlos y aborta con
+`IMP-00030: failed to create file imp_SISMAI.log`. Se resolvió borrando `/tmp/dmp` y usando
+`WORK=/var/tmp/espejo_<fecha>`. **Arreglo aplicado en `actualizar_espejo_pg.sh`**: antes de importar
+se borran los `imp_*.log`/`counts_*.txt` viejos de `/tmp/dmp` y se ajusta el dueño a `oracle`.
+
 ## Centros que la oficina agrupa y el certificado separa
 
 Los dos `HOSP. DR. PASTOR OROPEZA` (IVSS/Barquisimeto vs Carora) comparten la org 800 de la oficina;

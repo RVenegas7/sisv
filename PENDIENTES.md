@@ -5590,3 +5590,28 @@ código en el legacy: solo se marcan pendientes con `--marcar-violentas` (decisi
   suite completa volvió a pasar.
 - **Pruebas (F):** `registros/tests_defuncion_causas.py` (10 casos) y `utils/defuncion.test.js`
   (16 casos). Backend **474 pruebas OK**; frontend **44 OK** y `npm run build` OK.
+
+## 53. [HECHO 09/12/2026] Refresco del espejo de la oficina con la data del envío del 08/12
+
+- **Origen:** `exp` del 09/12 09:36 (SISMAI 1,1 GB · HISTORICO 96 MB · INBDLAR1 y TEMP 3 MB). Los 4
+  `.dmp` se validaron en el servidor con `imp SHOW=Y` (350/83/10/83 objetos) y sus SHA256 coinciden
+  con los copiados a `respaldo/respaldos_sismai/20261209/` (renombrados a `SISMAI.dmp`…).
+- **Importación:** `DUMPDIR=respaldo/respaldos_sismai/20261209` y `WORK` nuevo. Los rechazos por
+  semántica BYTE (`IMP-00019`/`ORA-12899`) se repararon en **2 vueltas** (22 columnas en 14 tablas) y
+  la verificación cerró **348/348 tablas sin diferencias**.
+- **Espejo:** `CERTNACIMIENTO` **442.590** (último certificado 09/12 09:28), `CASOS_MMI` **10.860**.
+- **ETL completo** (dos pasadas, la segunda con **0 altas**): nacimientos **442.277** (+301),
+  defunciones **193.939** (+260), fichas **23.269** (MI 10.109 / MM 749 / violenta 12.409),
+  consolidados ENO **92.715** (+256), EPI-15 **21.983** (+28), registradores **3.966** (+8),
+  organizaciones **995** (sin cambios), CIE pendientes **52.694** (+260); `max(fecha_emision)` =
+  09/12/2026.
+- **Incidente:** la primera corrida abortó con `IMP-00030` porque el `WORK` reutilizado volvió a
+  copiar los `imp_*.log` del host (otro uid) y `imp`, que corre como `oracle`, no podía
+  sobrescribirlos. Se limpió `/tmp/dmp` y se usó `WORK=/var/tmp/espejo_20261209`.
+  **Corregido en `migracion/actualizar_espejo_pg.sh`**: antes de importar limpia
+  `imp_*.log`/`counts_*.txt` de `/tmp/dmp` y hace `chown -R oracle:dba`.
+- **Salidas:** `descarga/sis_salud_db_2026-12-09.dump` (221 MB) + `SHA256SUMS_2026-12-09.txt` para
+  casa; respaldo previo de la BD de la oficina en `respaldo/pre_refresco_20261209.dump` (221 MB).
+- **Pendiente:** aplicar el dump en casa (`aplicar_dump_oficina.sh`) y verificar el sobre del 08/12
+  contra el espejo (§38).
+

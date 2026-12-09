@@ -1,4 +1,4 @@
-# Estado actual del proyecto (06/12/2026)
+# Estado actual del proyecto (09/12/2026)
 
 ## Envío al central — **operativo**
 
@@ -8,16 +8,24 @@
   Windows (`IDOLD` → `ID_OLD` y `SPOOL T:` → `C:\RoutLar1`). Detalle en `operacion/envio-central.md`.
 - Servidor nuevo (VM `sismai-lara`, Oracle 10.1.0.3.0): estructura idéntica — SISMAI 350, INBDLAR1
   83, HISTORICO 10, **TEMP 83** (ya con `T_CERTNACI`).
-- **Pendiente:** no consta la verificación del sobre del **01/12**; el próximo sale el **martes 08/12**
-  (la réplica corre hacia el mediodía; los anteriores salieron ~13:07).
+- El sobre del **08/12** salió (confirmado por la oficina el 09/12). **Pendiente:** verificar que
+  llevó los 5 archivos y `T_CERTNACI`, y cuadrar sus conteos contra el espejo (§38). Del sobre del
+  **01/12** tampoco consta la verificación.
 
 ## Datos
 
-- Espejo local refrescado al **02/12/2026** (`descarga/sis_salud_db_2026-12-02.dump`, 227 MB, con
-  `SHA256SUMS`); ETL aplicado en casa el 02/12 23:03.
-- Nacimientos **441.976**, defunciones **193.679**, fichas de vigilancia **23.268**, consolidados ENO
-  **75.500**, consolidados EPI-15 **17.011**, registradores **4.189**, CIE-10 en catálogo **14.362**,
-  organizaciones **425** (421 centros).
+- **Casa**: espejo al **02/12/2026** (`descarga/sis_salud_db_2026-12-02.dump`, 227 MB); ETL del
+  02/12 23:03. Nacimientos 441.976, defunciones 193.679, ENO 75.500, EPI-15 17.011, registradores
+  4.189, organizaciones 425 (421 centros). **Pendiente** aplicar el dump del 09/12.
+- **Oficina (refresco del 09/12/2026)**: `exp` de las 09:36 → espejo verificado **348/348 tablas sin
+  diferencias** (`CERTNACIMIENTO` **442.590**, último certificado del 09/12 09:28; `CASOS_MMI`
+  **10.860**) y ETL completo, repetido con **0 altas** en la segunda pasada. Nacimientos **442.277**
+  (+301), defunciones **193.939** (+260), fichas **23.269** (MI 10.109 / MM 749 / violenta 12.409),
+  consolidados ENO **92.715** (+256), EPI-15 **21.983** (+28), registradores civiles **3.966** (+8),
+  organizaciones **995** (sin cambios), CIE pendientes **52.694** (+260); `max(fecha_emision)` =
+  09/12/2026. Dump: `descarga/sis_salud_db_2026-12-09.dump` (221 MB) + `SHA256SUMS_2026-12-09.txt`.
+- El resto de este apartado (codificación, backfills, sugerencias, CIE-11 del legacy y granularidad
+  ENO) describe **casa al 02/12/2026**.
 - **El lote 2019-2020 se recuperó el 06/12/2026** copiando sus 17.371 filas desde la base de la
   oficina del mismo dump (`sis_salud_db_oficina`), con el catálogo CIE idéntico: se añadieron sin `id`
   para no chocar con los 3.911 ids ya usados. Con eso la base local cuadra con la oficina

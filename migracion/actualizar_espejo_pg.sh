@@ -165,6 +165,13 @@ docker exec -e NLS_LENGTH_SEMANTICS=CHAR "$CONT" bash -lc \
 # de su sesion desde su propio NLS y no hereda la del servidor. Sin esto las
 # tablas se crean VARCHAR2(n BYTE) aunque la instancia diga CHAR, y las filas con
 # acentos que llegan al limite se rechazan en silencio (IMP-00019/ORA-12899).
+# OJO: `imp` escribe su .log en el directorio actual (/tmp/dmp). Si se reutiliza
+# el WORK de una corrida anterior, el `docker cp` de arriba vuelve a traer los
+# imp_*.log del host con otro uid y `imp` (que corre como `oracle`) no puede
+# sobrescribirlos: IMP-00030 y el pipeline aborta (visto el 09/12/2026). Se
+# limpian los logs viejos y se asegura el duenio del directorio.
+docker exec -u root "$CONT" bash -lc \
+  'rm -f /tmp/dmp/imp_*.log /tmp/dmp/counts_*.txt; chown -R oracle:dba /tmp/dmp'
 for e in $ESQUEMAS; do
   U="$(echo "$e" | tr '[:lower:]' '[:upper:]')"
   log "Importando $U"
