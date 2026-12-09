@@ -1512,7 +1512,10 @@ class ReporteSemanalMMIView(APIView):
     """Registro Semanal de Mortalidad Materna e Infantil (anexo del telegrama).
 
     Es un **reporte generado**, no un formulario: se arma solo con los certificados de
-    nacimiento/defunción y con el registro de investigación de muerte materna. ⚠ El SISV
+    nacimiento/defunción y con el registro de investigación de muerte materna. Las
+    **muertes fetales** (``Defuncion.es_muerte_fetal``, mapeado de ``CERTIFICADO.MFETAL``)
+    se cuentan como nacidos muertos y se listan en ``detalle_fetal``; no entran a las
+    columnas neonatales porque no son nacidos vivos. ⚠ El SISV
     no captura el número de partos ni de abortos del servicio de obstetricia (el
     certificado de nacimiento es por recién nacido, no por parto): esas casillas del anexo
     quedan vacías en vez de inventarse.
@@ -1561,7 +1564,7 @@ class ReporteSemanalMMIView(APIView):
                 "muertes_maternas": 0, "mm_fuente": "REGISTRO_INVESTIGACION",
                 "mm_certificadas": 0,
                 "muertes_neonatales": 0, "muertes_infantiles": 0, "muertes_1_4": 0,
-                "detalle_materna": [], "detalle_infantil": [],
+                "detalle_materna": [], "detalle_infantil": [], "detalle_fetal": [],
             })
 
         nac = _por_alcance(
@@ -1580,9 +1583,26 @@ class ReporteSemanalMMIView(APIView):
             Defuncion.objects.filter(fecha_evento__gte=desde, fecha_evento__lte=hasta), request)
         for d in defs.values(
             "organizacion_id", "fecha_evento", "fecha_nacimiento", "edad", "edad_unidad",
-            "fallecido_nombres", "fallecido_apellidos", "sexo",
+            "fallecido_nombres", "fallecido_apellidos", "sexo", "es_muerte_fetal",
             "estado", "municipio", "parroquia",
         ):
+            if d["es_muerte_fetal"]:
+                # Muerte fetal (mortinato, CERTIFICADO.MFETAL=1): no genera nacimiento,
+                # así que «nacidos muertos» no la ve, y sin edad ni fecha de nacimiento
+                # tampoco entra al detalle infantil (§54). Se cuenta como nacido muerto
+                # y se lista aparte, sin clasificarla como neonatal.
+                f = fila(d["organizacion_id"])
+                f["nacidos_muertos"] += 1
+                f["detalle_fetal"].append({
+                    "nombres": (d["fallecido_nombres"] or "").strip(),
+                    "apellidos": (d["fallecido_apellidos"] or "").strip(),
+                    "sexo": d["sexo"],
+                    "fecha": d["fecha_evento"].isoformat() if d["fecha_evento"] else "",
+                    "residencia": ", ".join(
+                        x for x in [d["parroquia"], d["municipio"], d["estado"]] if x),
+                    "ocurrencia": f["organizacion_nombre"],
+                })
+                continue
             grupo = _grupo_edad_anexo(
                 d["fecha_evento"], d["fecha_nacimiento"], d["edad"], d["edad_unidad"])
             if grupo is None:
@@ -1710,6 +1730,15 @@ class ReporteSemanalMMIView(APIView):
                         "unidad_edad": d["unidad_edad"], "sexo": d["sexo"],
                         "fecha": d["fecha"], "residencia": d["residencia"],
                         "ocurrencia": d["ocurrencia"],
+                    })
+            for c in datos["centros"]:
+                for d in c["detalle_fetal"]:
+                    escritor.writerow({
+                        **resumen, "seccion": "FETAL",
+                        "establecimiento": c["organizacion_nombre"],
+                        "nombres": d["nombres"], "apellidos": d["apellidos"],
+                        "sexo": d["sexo"], "fecha": d["fecha"],
+                        "residencia": d["residencia"], "ocurrencia": d["ocurrencia"],
                     })
             if buffer.tell():
                 yield buffer.getvalue()

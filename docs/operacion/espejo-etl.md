@@ -39,7 +39,8 @@ La lista de comandos del paso ETL vive aquí y la invocan los dos lados (paso 6 
 el script de la oficina con `HACER_ETL=1`), para que «correr el ETL en la oficina» no se vuelva a
 olvidar. Dry-run por defecto, `--ejecutar` aplica, `--solo-certificados` es el camino rápido.
 
-Incluye: `importar_legacy_registros`, `importar_legacy_vigilancia`,
+Incluye: `importar_legacy_registros`, `marcar_muertes_fetales` (mapea `CERTIFICADO.MFETAL` en
+las defunciones ya cargadas, §54), `importar_legacy_vigilancia`,
 `recuperar_establecimiento_defuncion`, `asignar_organizacion_legacy`,
 `completar_numero_certificado`, `completar_edad_defuncion`, `completar_nacimiento_legacy`,
 `completar_transcritor_nacimiento|defuncion|ficha`, `sembrar_registradores_legacy`.

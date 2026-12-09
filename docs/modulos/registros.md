@@ -154,11 +154,13 @@ mortalidad infantil porque hay certificados con la fecha mal (el 4957244 la trae
 
 - **Reporte semanal MM/MN (`ReporteSemanalMMIView`):**
   `GET /api/registros/reportes/semanal-mmi/?anio=&semana=[&formato=csv]`. Por establecimiento y
-  semana: nacidos vivos/muertos desde `Nacimiento.nacido_vivo`, MM (`services.muerte_materna_detalle`,
-  `mm_fuente` `REGISTRO_INVESTIGACION`/`CERTIFICADO` más `mm_certificadas`), MN (0-30 d), infantil
-  <1 año y 1-4 años. **`partos` y `abortos` no se generan** (el certificado es por recién nacido;
-  SISV no captura abortos). CSV con BOM de tres secciones. Helper `vigilancia.services.rango_semana`.
-  Sección en `/reportes`. Pruebas `ReporteSemanalMMITests` (9).
+  semana: nacidos vivos/muertos desde `Nacimiento.nacido_vivo` **más las muertes fetales**
+  (`Defuncion.es_muerte_fetal`, mapeadas de `CERTIFICADO.MFETAL`; se listan en `detalle_fetal`),
+  MM (`services.muerte_materna_detalle`, `mm_fuente` `REGISTRO_INVESTIGACION`/`CERTIFICADO` más
+  `mm_certificadas`), MN (0-30 d), infantil <1 año y 1-4 años. **`partos` y `abortos` no se
+  generan** (el certificado es por recién nacido; SISV no captura abortos). CSV con BOM de cuatro
+  secciones (RESUMEN, MATERNA, INFANTIL y FETAL). Helper `vigilancia.services.rango_semana`.
+  Sección en `/reportes`. Pruebas `ReporteSemanalMMITests` (11).
 - **Comparativo anual:** `/registros/reportes/comparativo/?anio1=&anio2=` por semana ISO 1–53 con
   series nacimientos, muertes, muertes_maternas y `mmi` (fichas `LEGACY-MMI`/`LEGACY-VIOLENTA`),
   respetando alcance; se dibuja con `GraficoLineas` (SVG propio).

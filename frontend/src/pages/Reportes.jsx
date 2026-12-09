@@ -513,6 +513,42 @@ export default function Reportes() {
                 </table>
               </details>
             )}
+
+            {semanal.centros.some((c) => c.detalle_fetal.length > 0) && (
+              <details>
+                <summary>Muertes fetales (detalle)</summary>
+                <p className="ayuda">
+                  Certificados de muerte fetal (mortinato) de la semana. Se cuentan como
+                  nacidos muertos y no como mortalidad neonatal.
+                </p>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Establecimiento</th>
+                      <th>Nombres y apellidos</th>
+                      <th>Sexo</th>
+                      <th>Fecha</th>
+                      <th>Residencia</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {semanal.centros.flatMap((c) =>
+                      c.detalle_fetal.map((d, i) => (
+                        <tr key={`${c.organizacion_id}-f-${i}`}>
+                          <td>{c.organizacion_nombre}</td>
+                          <td>
+                            {d.apellidos}, {d.nombres}
+                          </td>
+                          <td>{d.sexo}</td>
+                          <td>{d.fecha}</td>
+                          <td>{d.residencia}</td>
+                        </tr>
+                      )),
+                    )}
+                  </tbody>
+                </table>
+              </details>
+            )}
           </>
         )}
       </section>

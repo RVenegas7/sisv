@@ -1290,6 +1290,36 @@ class ReporteSemanalMMITests(SISVBase):
         self.assertEqual(c["muertes_1_4"], 1)
         self.assertEqual(len(c["detalle_infantil"]), 3)
 
+    def test_muerte_fetal_cuenta_como_nacido_muerto_y_se_lista(self):
+        """§54: MFETAL=1 no genera nacimiento y llega sin edad; el anexo la perdía."""
+        Defuncion.objects.create(
+            registro_numero="LEG-CERT-4957971", fecha_evento=self.fecha,
+            organizacion=self.org_hcb, fallecido_nombres="Mateo",
+            fallecido_apellidos="Cedeño", sexo="F", es_muerte_fetal=True,
+        )
+        self.login(self.u_admin)
+        c = self._centro(self.client.get(self._url()).json()["data"], self.org_hcb)
+        self.assertEqual(c["nacidos_muertos"], 1)
+        self.assertEqual(c["muertes_neonatales"], 0)
+        self.assertEqual(c["muertes_infantiles"], 0)
+        self.assertEqual(c["detalle_infantil"], [])
+        self.assertEqual(len(c["detalle_fetal"]), 1)
+        self.assertEqual(c["detalle_fetal"][0]["nombres"], "Mateo")
+
+    def test_muerte_fetal_no_entra_a_neonatal_aunque_tenga_edad(self):
+        Defuncion.objects.create(
+            registro_numero="LEG-CERT-FETAL-EDAD", fecha_evento=self.fecha,
+            organizacion=self.org_hcb, fallecido_nombres="Fetal",
+            fallecido_apellidos="Con edad", sexo="M",
+            edad=2, edad_unidad="DIAS", es_muerte_fetal=True,
+        )
+        self.login(self.u_admin)
+        c = self._centro(self.client.get(self._url()).json()["data"], self.org_hcb)
+        self.assertEqual(c["nacidos_muertos"], 1)
+        self.assertEqual(c["muertes_neonatales"], 0)
+        self.assertEqual(len(c["detalle_infantil"]), 0)
+        self.assertEqual(len(c["detalle_fetal"]), 1)
+
     def test_corte_neonatal_0_a_30_dias_inclusive(self):
         """30 dias sigue siendo neonatal; a los 31 pasa a mortalidad infantil."""
         self._nac("RN-30")
@@ -1365,6 +1395,11 @@ class ReporteSemanalMMITests(SISVBase):
     def test_csv_tiene_resumen_y_secciones(self):
         self._nac("RN-1")
         self._def("D-NEO", self.fecha - timedelta(days=3))
+        Defuncion.objects.create(
+            registro_numero="LEG-CERT-FETAL", fecha_evento=self.fecha,
+            organizacion=self.org_hcb, fallecido_nombres="Fetal",
+            fallecido_apellidos="Uno", sexo="F", es_muerte_fetal=True,
+        )
         self.login(self.u_admin)
         r = self.client.get(self._url(formato="csv"))
         self.assertTrue(r["Content-Type"].startswith("text/csv"))
@@ -1372,6 +1407,7 @@ class ReporteSemanalMMITests(SISVBase):
         self.assertTrue(texto.startswith("seccion,establecimiento"))
         self.assertIn("RESUMEN", texto)
         self.assertIn("INFANTIL", texto)
+        self.assertIn("FETAL", texto)
 
     def test_semana_obligatoria(self):
         self.login(self.u_admin)

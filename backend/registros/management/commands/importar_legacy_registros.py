@@ -306,7 +306,7 @@ class Command(BaseCommand):
                    c."FECHA_N", c."HORAMUERTE", c."HSITIO_M", c."HESTABLECIMIENTO_OCUR",
                    c."HESTABLECIMIENTO", c."HLOCARESIDENCIA", c."HPRESENCIAEMBARAZO",
                    c."AUTOPSIA", c."OTROMEDFIRMANTE", c."HCAUSABASICA", c."NUMEROMSDS",
-                   c."EDAD", c."TIPOEDAD"
+                   c."EDAD", c."TIPOEDAD", c."MFETAL"
             FROM sismai."CERTIFICADO" c
             WHERE c."FECHA_M" IS NOT NULL AND c."FECHA_M" >= DATE '1900-01-01'
             ORDER BY c."ID"
@@ -328,7 +328,7 @@ class Command(BaseCommand):
         for f in filas:
             (cid, nombre, apellido, cedula, sexo, fecha_m, fecha_n, hora, sitio,
              est_ocur, est_cert, geo_id, embarazo, autopsia, otro_med, causa_bas, msds,
-             edad_legacy, tipo_edad) = f
+             edad_legacy, tipo_edad, mfetal) = f
             fecha = fecha_m.date() if hasattr(fecha_m, "date") else fecha_m
             legacy_id = str(int(cid))
             if legacy_id in existentes or legacy_id in procesados:
@@ -374,6 +374,10 @@ class Command(BaseCommand):
                     estado=est, municipio=mun, parroquia=parr,
                     causa_directa=(texto or "")[:300],
                     embarazo_o_puerperio=como_entero(embarazo) in CODIGOS_MM,
+                    # MFETAL=1 es el certificado de muerte fetal (mortinato). Sin este
+                    # mapeo el anexo MMI no la puede distinguir de una defunción sin edad
+                    # y la deja fuera de todas las columnas (ver §54).
+                    es_muerte_fetal=como_entero(mfetal) == 1,
                     autopsia=como_entero(autopsia) == 1,
                     certificador_nombres=(otro_med or "").strip()[:150],
                     cie10_id=c10_id,

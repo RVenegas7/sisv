@@ -24,6 +24,11 @@
   consolidados ENO **92.715** (+256), EPI-15 **21.983** (+28), registradores civiles **3.966** (+8),
   organizaciones **995** (sin cambios), CIE pendientes **52.694** (+260); `max(fecha_emision)` =
   09/12/2026. Dump: `descarga/sis_salud_db_2026-12-09.dump` (221 MB) + `SHA256SUMS_2026-12-09.txt`.
+- **Muertes fetales (09/12/2026):** el anexo semanal MMI las dejaba fuera (certificado
+  `MFETAL=1`, sin edad ni fecha de nacimiento, y no genera `Nacimiento`). Ya se mapean a
+  `Defuncion.es_muerte_fetal` (**3.348** en el espejo, **128** en 2026), se cuentan como nacidos
+  muertos y se listan aparte (§54). La semana 4 de 2026 pasa de 0 a **6** nacidos muertos
+  (231 defunciones = 225 con edad + 6 fetales).
 - El resto de este apartado (codificación, backfills, sugerencias, CIE-11 del legacy y granularidad
   ENO) describe **casa al 02/12/2026**.
 - **El lote 2019-2020 se recuperó el 06/12/2026** copiando sus 17.371 filas desde la base de la

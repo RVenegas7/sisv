@@ -24,6 +24,15 @@ Estas reglas están implementadas en código y en reportes. Cambiarlas cambia ci
   (el 4957244, 20 minutos de vida, la trae un año antes y se mostraba como «1 año»).
 - Regla compartida entre tablero y conciliación: `registros.services.dias_de_vida`.
 
+## Muerte fetal (mortinato)
+
+- **`CERTIFICADO."MFETAL"=1` → `Defuncion.es_muerte_fetal`** (importador y backfill
+  `marcar_muertes_fetales`, en `etl_comandos.sh`). Son 3.348 en el espejo (128 en 2026).
+- **No es neonatal ni infantil:** el certificado fetal no trae `EDAD` ni `FECHA_N` y no genera
+  `Nacimiento`, así que antes quedaba fuera de todas las columnas del anexo semanal.
+- En el **anexo MMI** se cuenta como **nacido muerto** (además de `Nacimiento.nacido_vivo=False`) y
+  se lista en `detalle_fetal`, sin pasar por las columnas neonatales.
+
 ## Semana epidemiológica
 
 - Va de **domingo a sábado**; el número **no coincide con el ISO** que usa el central.

@@ -56,6 +56,7 @@ fi
 # los de mantenimiento SÍ (dry-run por defecto).
 COMANDOS=(
   "importar_legacy_registros"
+  "marcar_muertes_fetales --ejecutar"
   "importar_legacy_vigilancia"
   "recuperar_establecimiento_defuncion --ejecutar"
   "asignar_organizacion_legacy --ejecutar"
@@ -72,6 +73,7 @@ COMANDOS=(
 if [ "$SOLO_CERT" = 1 ]; then
   COMANDOS=(
     "importar_legacy_registros"
+    "marcar_muertes_fetales --ejecutar"
     "recuperar_establecimiento_defuncion --ejecutar"
     "asignar_organizacion_legacy --ejecutar"
     "completar_numero_certificado --ejecutar"

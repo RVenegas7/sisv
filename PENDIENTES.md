@@ -5615,3 +5615,30 @@ código en el legacy: solo se marcan pendientes con `--marcar-violentas` (decisi
 - **Pendiente:** aplicar el dump en casa (`aplicar_dump_oficina.sh`) y verificar el sobre del 08/12
   contra el espejo (§38).
 
+## 54. [HECHO 09/12/2026] Muertes fetales: `MFETAL` → `es_muerte_fetal` y anexo semanal
+
+- **Síntoma:** el certificado **4957971** (muerte del 29/01/2026, semana 4) no aparecía en el anexo
+  semanal MMI. En el legacy es **`MFETAL=1`** (muerte fetal, Mateo David Cedeño Yépez, HOSP. LA
+  CARUCIEÑA) y no trae `EDAD` ni `FECHA_N`.
+- **Causa:** el anexo contaba «nacidos muertos» solo con `Nacimiento.nacido_vivo=False` y el detalle
+  infantil exige edad o fecha de nacimiento (`dias_de_vida`); el feto no genera `Nacimiento` y no
+  tiene ninguna de las dos, así que se descartaba. Además el importador **no mapeaba `MFETAL`**
+  (solo `cargar_lara_2019_2020`), así que `es_muerte_fetal` quedaba en `false` y no había forma de
+  distinguirla. En la semana 4 había **231** defunciones, **225** con edad y **6 fetales invisibles**
+  (4957791, 4957935, 4957971, 4958186, 4958209 y 4959169); «nacidos muertos» daba 0.
+- **Arreglo:** `importar_legacy_registros` mapea `como_entero(MFETAL) == 1`; el comando nuevo
+  **`marcar_muertes_fetales`** (dry-run por defecto, incluido en `migracion/etl_comandos.sh`)
+  sincroniza el histórico del lote `LEGACY-CERTIFICADO`; el anexo suma los fetales a
+  **nacidos muertos** y los lista en **`detalle_fetal`** (tabla «Muertes fetales» en `/reportes` y
+  sección `FETAL` del CSV), sin contarlos como neonatales aunque tengan edad.
+- **Datos:** **3.348** certificados fetales en el espejo (**128** en 2026); backfill ejecutado:
+  **3.348** marcadas y **0** desmarcadas (3.638 en total con las 290 del lote lara 2019-2020), y la
+  segunda corrida quedó en 0 cambios.
+- **Verificación:** semana 4 de 2026 → `nacidos_muertos` **6**, `detalle_fetal` **6** (4957971 en
+  HOSP. LA CARUCIEÑA) y las columnas neonatal/infantil/1-4 sin cambios. Pruebas nuevas en
+  `ReporteSemanalMMITests` (2) y extensión de la del CSV.
+- **Nota:** las dos fuentes de «nacidos muertos» (`Nacimiento.nacido_vivo=False` y el certificado
+  fetal) se solapan en el histórico en **2** casos de 2009-2010 con la misma fecha y centro; no se
+  deduplican porque son registros distintos y el solape es anecdótico (los 73 nacimientos con
+  `nacido_vivo=False` son solo de 2009-2010).
+
