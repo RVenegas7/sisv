@@ -43,7 +43,8 @@ Incluye: `importar_legacy_registros`, `marcar_muertes_fetales` (mapea `CERTIFICA
 las defunciones ya cargadas, §54), `importar_legacy_vigilancia`,
 `recuperar_establecimiento_defuncion`, `asignar_organizacion_legacy`,
 `completar_numero_certificado`, `completar_edad_defuncion`, `completar_nacimiento_legacy`,
-`completar_transcritor_nacimiento|defuncion|ficha`, `sembrar_registradores_legacy`.
+`dividir_nombres_nacimiento` (separa «apellidos + nombres» del legacy en madre, padre y recién
+nacido; §35), `completar_transcritor_nacimiento|defuncion|ficha`, `sembrar_registradores_legacy`.
 
 ## Dos fallos silenciosos del primer refresco completo (05/11/2026) — corregidos
 

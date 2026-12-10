@@ -529,6 +529,15 @@ main.contenido {
   gap: 0.9rem;
 }
 
+/* Pares de campos que aprovechan el ancho del formulario (p. ej. establecimiento
+   y centro de salud destino en la cabecera del EV-25). */
+.grid-pares {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 0.9rem;
+}
+
 /* Casillas agrupadas: evitan que rótulos largos queden sueltos y a distinta
    altura entre las columnas del formulario. */
 .grupo-check {

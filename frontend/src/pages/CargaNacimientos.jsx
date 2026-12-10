@@ -18,7 +18,6 @@ import { numeroRegistro, numeroVisible, tieneAmbosNumeros } from "../utils/numer
 
 const VACIO = {
   registro_numero: "",
-  lote_id: "",
   estado_registro: "BORRADOR",
   fecha_evento: "",
   hora_nacimiento: "",
@@ -300,6 +299,12 @@ export default function CargaNacimientos({ usuario }) {
     setForm({
       ...VACIO,
       ...reg,
+      // Los certificados del legacy pueden venir sin nacionalidad ni residencia;
+      // el formulario arranca con los valores por defecto del EV-25 (Venezuela).
+      madre_nacionalidad: reg.madre_nacionalidad || "V",
+      padre_nacionalidad: reg.padre_nacionalidad || "V",
+      madre_residencia: reg.madre_residencia || "V",
+      padre_residencia: reg.padre_residencia || "V",
       madre_estado: madre.estado,
       madre_municipio: madre.municipio,
       madre_parroquia: madre.parroquia,
@@ -498,7 +503,10 @@ export default function CargaNacimientos({ usuario }) {
         </div>
         <fieldset disabled={!permisos.puede_escribir}>
         <Seccion titulo="Cabecera del certificado">
-          <Campo label="Nº de registro" htmlFor="registro_numero" error={errores.registro_numero}>
+          <Campo label="Nº de la planilla impresa" htmlFor="numero_planilla">
+            <Input id="numero_planilla" value={form.numero_planilla} onChange={(e) => cambiar("numero_planilla", e.target.value)} />
+          </Campo>
+          <Campo label="Nº correlativo" htmlFor="registro_numero" error={errores.registro_numero}>
             <Input
               id="registro_numero"
               value={form.registro_numero}
@@ -510,9 +518,6 @@ export default function CargaNacimientos({ usuario }) {
           <Campo label="Fecha de emisión" htmlFor="fecha_emision">
             <Input id="fecha_emision" type="date" value={form.fecha_emision} onChange={(e) => cambiar("fecha_emision", e.target.value)} />
           </Campo>
-          <Campo label="Nº de la planilla impresa" htmlFor="numero_planilla">
-            <Input id="numero_planilla" value={form.numero_planilla} onChange={(e) => cambiar("numero_planilla", e.target.value)} />
-          </Campo>
           <Campo label="Tipo del nº en el certificado" htmlFor="tipo_numero_certificado">
             <Select
               id="tipo_numero_certificado"
@@ -521,17 +526,16 @@ export default function CargaNacimientos({ usuario }) {
               onChange={(e) => cambiar("tipo_numero_certificado", e.target.value)}
             />
           </Campo>
-          <Campo label="Establecimiento" htmlFor="establecimiento">
-            <Input id="establecimiento" value={form.establecimiento} onChange={(e) => cambiar("establecimiento", e.target.value)} />
-          </Campo>
+          <div className="grid-pares">
+            <Campo label="Establecimiento" htmlFor="establecimiento">
+              <Input id="establecimiento" value={form.establecimiento} onChange={(e) => cambiar("establecimiento", e.target.value)} />
+            </Campo>
+            <CentroSelector usuario={usuario} value={form.organizacion} onChange={(v) => cambiar("organizacion", v)} />
+          </div>
           <SelectTerritorial
             valor={{ estado: form.estado, municipio: form.municipio, parroquia: form.parroquia, comunidad: form.comunidad }}
             onChange={(t) => setForm((f) => ({ ...f, ...t }))}
           />
-          <CentroSelector usuario={usuario} value={form.organizacion} onChange={(v) => cambiar("organizacion", v)} />
-          <Campo label="Lote de carga (opcional)" htmlFor="lote_id">
-            <Input id="lote_id" value={form.lote_id} onChange={(e) => cambiar("lote_id", e.target.value)} />
-          </Campo>
         </Seccion>
 
         <Seccion titulo="Sección I. Datos del nacimiento">

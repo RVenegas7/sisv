@@ -24,7 +24,7 @@ export function claseEstado(estado) {
 
 // Mismo mínimo que ya exige la captura; el cierre solo agrega coherencia.
 export const REQUERIDOS_CIERRE = [
-  ["registro_numero", "Nº de registro"],
+  ["registro_numero", "Nº correlativo"],
   ["fecha_evento", "Fecha de nacimiento"],
   ["sexo", "Sexo"],
   ["madre_nombres", "Nombres de la madre"],
