@@ -159,7 +159,7 @@ export function seccionesVisibles(form = {}) {
 }
 
 export const REQUERIDOS_CIERRE = [
-  ["registro_numero", "Nº de certificado"],
+  ["numero_certificado", "Nº de la planilla impresa"],
   ["fecha_evento", "Fecha de defunción"],
   ["fallecido_nombres", "Nombres del fallecido"],
   ["fallecido_apellidos", "Apellidos del fallecido"],
@@ -199,7 +199,7 @@ export function completitudLocal(form = {}, lineas = []) {
   const causaA = lineas.find((l) => l.parte === "I" && l.linea === "a")
   const checks = {
     identificacion: Boolean(
-      form.registro_numero && form.fecha_evento && form.fallecido_nombres && form.fallecido_apellidos,
+      (form.numero_certificado || form.registro_numero) && form.fecha_evento && form.fallecido_nombres && form.fallecido_apellidos,
     ),
     fallecido: Boolean(form.sexo && (form.fecha_nacimiento || (form.edad !== "" && form.edad !== undefined && form.edad !== null))),
     ocurrencia: Boolean(form.lugar_defuncion || form.establecimiento || form.estado),

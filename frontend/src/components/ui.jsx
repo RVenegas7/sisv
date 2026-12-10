@@ -7,9 +7,9 @@ export function Seccion({ titulo, children }) {
   )
 }
 
-export function Campo({ label, error, children, htmlFor }) {
+export function Campo({ label, error, children, htmlFor, className = "" }) {
   return (
-    <div className={`campo ${error ? "campo-error" : ""}`}>
+    <div className={`campo ${error ? "campo-error" : ""} ${className}`.trim()}>
       <label htmlFor={htmlFor}>{label}</label>
       {children}
       {error && <span className="error">{error}</span>}

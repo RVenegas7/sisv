@@ -118,6 +118,7 @@ describe("edad y secciones condicionales", () => {
 describe("validación de cierre y completitud", () => {
   const formBase = {
     registro_numero: "DEF-2026-000001",
+    numero_certificado: "5143453",
     fecha_evento: "2023-06-01",
     fallecido_nombres: "Pedro",
     fallecido_apellidos: "Gómez",
@@ -125,8 +126,13 @@ describe("validación de cierre y completitud", () => {
   }
 
   it("exige los campos mínimos al cerrar", () => {
-    const errores = validarCierreDefuncion({ ...formBase, registro_numero: "" }, lineasVacias())
-    expect(errores.registro_numero).toMatch(/obligatorio/i)
+    // El Nº correlativo lo asigna el backend: al cerrar se pide la planilla impresa.
+    const errores = validarCierreDefuncion(
+      { ...formBase, registro_numero: "", numero_certificado: "" },
+      lineasVacias(),
+    )
+    expect(errores.numero_certificado).toMatch(/obligatorio/i)
+    expect(errores.registro_numero).toBeUndefined()
   })
 
   it("exige la causa de la Parte I línea a (texto o clúster)", () => {

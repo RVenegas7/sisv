@@ -37,6 +37,13 @@ class DefuncionCausasEV14Tests(SISVBase):
             {"parte": "II", "linea": "1", "orden_en_linea": 1, "texto_medico": "Diabetes mellitus"},
         ]
 
+    def test_asigna_correlativo_si_no_viene(self):
+        """El Nº correlativo no se pide: el backend lo asigna al crear."""
+        self.login(self.u_trans_hcb)
+        r = self._post(registro_numero="")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertRegex(r.json()["data"]["registro_numero"], r"^DEF-2023-\d{6}$")
+
     def test_crea_y_expone_lineas_ev14(self):
         self.login(self.u_trans_hcb)
         r = self._post(causas_detalle=self._lineas())

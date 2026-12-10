@@ -92,9 +92,15 @@ reorganizado con esos rótulos. Pruebas: `DefuncionEV14Tests`.
 - La cabecera plana (`causa_directa`, `causa_antecedentes`, `otros_estados_patologicos`) se
   sincroniza desde las líneas para no romper reportes. Si el certificado solo traía texto legacy,
   se vuelca en la fila I-a/I-b/II-1 y **nunca se borra** por guardar sin líneas.
+- **Cabecera (10/12/2026):** «Nº de la planilla impresa» es `numero_certificado` (el número del
+  certificado físico) y va primero. «Nº correlativo» es `registro_numero`: **el transcriptor no lo
+  digita**; el backend lo asigna al crear con `siguiente_registro_numero` (`DEF-AAAA-NNNNNN`, año
+  de `fecha_evento`) y la UI lo muestra como dato fijo. Al cerrar se exige la planilla impresa, no
+  el correlativo. Establecimiento ocupa el ancho completo y se retiró «Lote de carga (opcional)»
+  del formulario (la columna `lote_id` y sus datos se conservan).
 - Editar un certificado no degrada la causa básica confirmada: su fila no se borra y conserva
   clúster y marca; solo se reemplazan las líneas no confirmadas.
-- Pruebas: `registros/tests_defuncion_causas.py` (10) y `utils/defuncion.test.js` (16).
+- Pruebas: `registros/tests_defuncion_causas.py` (11) y `utils/defuncion.test.js` (16).
 
 **`edad`/`edad_unidad` son la fuente primaria de la edad del fallecido:** el ETL las lee de
 `CERTIFICADO."EDAD"`/`"TIPOEDAD"` (`A/M/D/H`) y `edad_unidad` admite `HORAS` (migración `0013`). El

@@ -203,6 +203,30 @@ def dividir_nombre_compuesto(valor):
     return " ".join(tokens[2:]), " ".join(tokens[:2])
 
 
+def siguiente_registro_numero(modelo, prefijo, fecha=None):
+    """Siguiente correlativo ``PREFIJO-AAAA-NNNNNN`` para un certificado.
+
+    El número de registro es interno (clave del legacy o correlativo de SISV) y el
+    transcriptor ya no lo digita: se asigna al crear el registro. Toma el año de la
+    fecha del evento y continúa la serie más alta de ese año.
+    """
+    anio = getattr(fecha, "year", None) or datetime.date.today().year
+    base = f"{prefijo}-{anio}-"
+    maximo = 0
+    for valor in (
+        modelo.objects.filter(registro_numero__startswith=base)
+        .values_list("registro_numero", flat=True)
+    ):
+        cola = str(valor).rsplit("-", 1)[-1]
+        if cola.isdigit():
+            maximo = max(maximo, int(cola))
+    candidato = f"{base}{maximo + 1:06d}"
+    while modelo.objects.filter(registro_numero=candidato).exists():
+        maximo += 1
+        candidato = f"{base}{maximo + 1:06d}"
+    return candidato
+
+
 def version_cie_por_fecha(fecha_evento):
     if fecha_evento is None:
         return "CIE11"

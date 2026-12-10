@@ -627,6 +627,17 @@ main.contenido {
   color: var(--tinta);
 }
 
+/* Dato que la aplicación asigna y el operario solo lee (p. ej. Nº correlativo). */
+.valor-fijo {
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px dashed var(--borde);
+  border-radius: 7px;
+  font-size: 0.95rem;
+  color: var(--gris);
+  background: #f5f7f9;
+}
+
 .campo input,
 .campo select {
   padding: 0.55rem 0.65rem;

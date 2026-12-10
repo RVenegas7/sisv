@@ -1,7 +1,12 @@
 from rest_framework import serializers
 
 from .models import Defuncion, DefuncionCausa, FichaVigilancia, Nacimiento
-from .services import validar_defuncion_ev14, validar_nacimiento_ev25, validar_seleccion_cie
+from .services import (
+    siguiente_registro_numero,
+    validar_defuncion_ev14,
+    validar_nacimiento_ev25,
+    validar_seleccion_cie,
+)
 
 
 def _validar_cie(attrs, partial, instance=None):
@@ -234,6 +239,9 @@ class DefuncionSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMixi
     transcrito_por_nombre = serializers.SerializerMethodField()
     causas_detalle = DefuncionCausaSerializer(many=True, read_only=True)
     completitud = serializers.SerializerMethodField()
+    # El transcriptor ya no digita el número: si no viene, se asigna un
+    # correlativo al crear el registro (ver `create`).
+    registro_numero = serializers.CharField(required=False, allow_blank=True, max_length=30)
 
     class Meta:
         model = Defuncion
@@ -285,7 +293,19 @@ class DefuncionSerializer(_VaciosANullMixin, _CIEDetalleMixin, _OrganizacionMixi
         fn = getattr(obj, "completitud_ev14", None)
         return fn() if fn else None
 
+    def create(self, validated_data):
+        if not str(validated_data.get("registro_numero") or "").strip():
+            validated_data["registro_numero"] = siguiente_registro_numero(
+                Defuncion, "DEF", validated_data.get("fecha_evento")
+            )
+        return super().create(validated_data)
+
     def validate(self, attrs):
+        if self.instance is None and not str(attrs.get("registro_numero") or "").strip():
+            # El correlativo se asigna solo; el transcriptor no lo digita.
+            attrs["registro_numero"] = siguiente_registro_numero(
+                Defuncion, "DEF", attrs.get("fecha_evento")
+            )
         _validar_cie(attrs, getattr(self, "partial", False), getattr(self, "instance", None))
         estado = attrs.get("estado_registro", getattr(getattr(self, "instance", None), "estado_registro", "BORRADOR"))
         para_cerrar = estado in ("COMPLETO", "EN_CODIFICACION", "CODIFICADO")

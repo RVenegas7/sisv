@@ -22,7 +22,6 @@ import { numeroRegistro, numeroVisible, tieneAmbosNumeros } from "../utils/numer
 
 const VACIO = {
   registro_numero: "",
-  lote_id: "",
   fecha_evento: "",
   hora_defuncion: "",
   fallecido_nombres: "",
@@ -466,6 +465,8 @@ export default function CargaDefunciones({ usuario }) {
         cie10_detalle: cieVersion === "CIE10" ? cieSeleccion.cie10 : null,
         cie11_detalle: cieVersion === "CIE11" ? cieSeleccion.cie11 : null,
       }
+      // El correlativo lo asigna el backend: si aún no existe, no se envía.
+      if (!String(payload.registro_numero || "").trim()) delete payload.registro_numero
       if (editandoId) {
         await actualizarDefuncion(editandoId, payload)
         setEstado({ tipo: "ok", texto: `Certificado #${editandoId} guardado como ${etiquetaEstado(destinoFinal).toLowerCase()}.` })
@@ -519,17 +520,13 @@ export default function CargaDefunciones({ usuario }) {
         )}
         <fieldset disabled={!permisos.puede_escribir}>
         <Seccion titulo="1. Certificado de defunción">
-          <Campo label="Nº de certificado" htmlFor="registro_numero" error={errores.registro_numero}>
-            <Input
-              id="registro_numero"
-              value={form.registro_numero}
-              error={errores.registro_numero}
-              onChange={(e) => cambiar("registro_numero", e.target.value)}
-              placeholder="DEF-YYYY-XXXXXX"
-            />
+          <Campo label="Nº de la planilla impresa" htmlFor="numero_certificado">
+            <Input id="numero_certificado" value={form.numero_certificado} onChange={(e) => cambiar("numero_certificado", e.target.value)} />
           </Campo>
-          <Campo label="Lote de carga (opcional)" htmlFor="lote_id">
-            <Input id="lote_id" value={form.lote_id} onChange={(e) => cambiar("lote_id", e.target.value)} />
+          <Campo label="Nº correlativo" htmlFor="registro_numero">
+            <p className="valor-fijo" id="registro_numero">
+              {form.registro_numero || "Se asigna al guardar"}
+            </p>
           </Campo>
           <Campo label="Fecha de defunción" htmlFor="fecha_evento" error={errores.fecha_evento}>
             <Input
@@ -546,7 +543,7 @@ export default function CargaDefunciones({ usuario }) {
           <Campo label="Lugar de defunción" htmlFor="lugar_defuncion">
             <Select id="lugar_defuncion" opciones={OPCIONES.LUGAR} value={form.lugar_defuncion} onChange={(e) => cambiar("lugar_defuncion", e.target.value)} />
           </Campo>
-          <Campo label="Establecimiento" htmlFor="establecimiento">
+          <Campo label="Establecimiento" htmlFor="establecimiento" className="bloque-completo">
             <Input id="establecimiento" value={form.establecimiento} onChange={(e) => cambiar("establecimiento", e.target.value)} />
           </Campo>
           <SelectTerritorial
@@ -883,9 +880,6 @@ export default function CargaDefunciones({ usuario }) {
           </Campo>
           <Campo label="Entidad del registro civil" htmlFor="registro_civil_entidad">
             <Input id="registro_civil_entidad" value={form.registro_civil_entidad} onChange={(e) => cambiar("registro_civil_entidad", e.target.value)} />
-          </Campo>
-          <Campo label="Nº del certificado físico (MSDS)" htmlFor="numero_certificado">
-            <Input id="numero_certificado" value={form.numero_certificado} onChange={(e) => cambiar("numero_certificado", e.target.value)} />
           </Campo>
           <Campo label="Número del acta de defunción" htmlFor="numero_acta_defuncion">
             <Input id="numero_acta_defuncion" value={form.numero_acta_defuncion} onChange={(e) => cambiar("numero_acta_defuncion", e.target.value)} />
