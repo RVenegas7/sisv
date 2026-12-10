@@ -5642,3 +5642,26 @@ código en el legacy: solo se marcan pendientes con `--marcar-violentas` (decisi
   deduplican porque son registros distintos y el solape es anecdótico (los 73 nacimientos con
   `nacido_vivo=False` son solo de 2009-2010).
 
+## 55. [ANÁLISIS 10/12/2026 — decidir con la encargada] En la pantalla MM / MI la semana se ve vacía cuando solo hubo una muerte fetal
+
+- **Origen:** pregunta del 10/12/2026 por el certificado de defunción **4957971** («¿está con semana
+  en blanco?»). Es el mismo caso del §54: `MFETAL=1` en el legacy, fecha 29/01/2026 → **SE 04-2026**
+  (domingo 25 al sábado 31/01), sin `EDAD` ni `FECHA_N`, HOSP. LA CARUCIEÑA (org. 802).
+- **Verificación (espejo del 10/12/2026):** la semana del certificado **sí está calculada** (SE 04).
+  El problema no es la semana, es dónde se muestra:
+  - **Anexo del telegrama (`/reportes` → Registro semanal MM/MI):** entra bien desde el §54 — suma a
+    «Nac. muertos» y aparece en «Muertes fetales (detalle)» y en la sección `FETAL` del CSV.
+  - **Registros → MM/MI (`/registros/mm-mi`):** no aparece. La tabla solo tiene MM, violentas y MI
+    (menores de 1 año nacidos vivos); el botón «Ver certificados» se habilita con casos > 0, y en esa
+    semana/centro hay 1 defunción (la fetal), 0 con edad y 0 nacimientos, así que la fila queda en
+    cero y el detalle deshabilitado. En la semana 04/2026 hay **6** fetales que no se ven en esa
+    pantalla (4957791, 4957935, 4957971, 4958186, 4958209 y 4959169).
+- **Opciones a decidir con la encargada:**
+  1. Agregar **«Fetales»** como columna y fila propia en la tabla semanal, con su listado en el
+     detalle de la semana (paralelo a MM/MI).
+  2. Incluir los fetales **dentro del detalle de MI**, marcados como `FETAL`, **sin sumarlos** a MI.
+  3. Dejarlo como está: los mortinatos solo en el anexo.
+- **Si se implementa:** no debe alterar los conteos actuales de MM/MI ni la regla de que la suma de
+  las semanas del mes cuadra con el total mensual; tocar `ReportesMMMNView` (backend) y
+  `RegistroMMMN.jsx` (frontend), con pruebas en `ReportesMMMNViewTests` y el test de la página.
+
