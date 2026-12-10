@@ -479,39 +479,76 @@ main.contenido {
   flex: 1 1 320px;
 }
 
-.lineas-causa {
-  margin: 0.5rem 0 0.8rem;
+/* Bloques compuestos que deben ocupar todo el ancho del formulario, no una
+   sola celda del grid de campos. */
+.grid > .bloque-completo {
+  grid-column: 1 / -1;
 }
 
+.lineas-causa {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+/* Cada línea del EV-14 (I-a … II-4) es una ficha independiente: la cabecera
+   lleva el número de línea y, si aplica, el aviso de causa básica. */
 .linea-causa {
   display: grid;
-  grid-template-columns: auto minmax(220px, 2fr) minmax(160px, 1fr);
-  align-items: end;
-  gap: 0.6rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px dashed var(--borde);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+
+.linea-cabecera {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .linea-causa .linea-etiqueta {
-  align-self: center;
   font-weight: 700;
   color: var(--azul);
   text-transform: uppercase;
 }
 
 .linea-causa .etiqueta.basica {
-  grid-column: 2 / -1;
-  justify-self: start;
   margin-left: 0;
+}
+
+/* Causas narradas: dos por fila en escritorio, una en pantallas angostas. */
+.grid-causas {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 0.9rem;
+}
+
+/* Casillas agrupadas: evitan que rótulos largos queden sueltos y a distinta
+   altura entre las columnas del formulario. */
+.grupo-check {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 0.35rem 0.9rem;
+}
+
+.grupo-check .checkbox {
+  align-items: flex-start;
+}
+
+.grupo-check .checkbox input {
+  margin-top: 0.2rem;
 }
 
 @media (max-width: 720px) {
   .linea-causa {
     grid-template-columns: 1fr;
-  }
-
-  .linea-causa .etiqueta.basica {
-    grid-column: auto;
   }
 }
 

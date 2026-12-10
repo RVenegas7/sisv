@@ -273,7 +273,7 @@ function EditorCausas({ lineas, cambiarLinea, errores }) {
   return (
     <>
       {grupos.map(([parte, titulo, numeros]) => (
-        <div key={parte} className="lineas-causa">
+        <div key={parte} className="lineas-causa bloque-completo">
           <h3 className="subseccion">{titulo}</h3>
           {numeros.map((numero) => {
             const linea = lineas.find((l) => l.parte === parte && l.linea === numero)
@@ -281,7 +281,10 @@ function EditorCausas({ lineas, cambiarLinea, errores }) {
             const error = parte === "I" && numero === "a" ? errores.causa_directa : undefined
             return (
               <div key={`${parte}-${numero}`} className="linea-causa">
-                <span className="linea-etiqueta">{parte}-{numero}</span>
+                <div className="linea-cabecera">
+                  <span className="linea-etiqueta">{parte}-{numero}</span>
+                  {linea.es_causa_basica && <span className="etiqueta basica">Causa básica confirmada</span>}
+                </div>
                 <Campo label={`Causa (línea ${numero})`} htmlFor={`causa-${parte}-${numero}`} error={error}>
                   <TextArea
                     id={`causa-${parte}-${numero}`}
@@ -300,7 +303,6 @@ function EditorCausas({ lineas, cambiarLinea, errores }) {
                     placeholder="5C70.0, 5A11/BA41.Z…"
                   />
                 </Campo>
-                {linea.es_causa_basica && <span className="etiqueta basica">Causa básica confirmada</span>}
               </div>
             )
           })}
@@ -768,65 +770,77 @@ export default function CargaDefunciones({ usuario }) {
 
         <Seccion titulo="5. Sección VI — Certificación médica">
           <EditorCausas lineas={lineas} cambiarLinea={cambiarLinea} errores={errores} />
+          <p className="ayuda bloque-completo">
+            En la parte I se anota la cadena causal: de la causa inmediata (a) a la causa fundamental (d).
+            En la parte II, los otros estados patológicos que contribuyeron al desenlace.
+          </p>
           <h3 className="subseccion">Causa de muerte (como la describe el médico)</h3>
-          <Campo label="Causa descrita por el médico" htmlFor="causa_descrita_medico">
-            <TextArea id="causa_descrita_medico" value={form.causa_descrita_medico} onChange={(e) => cambiar("causa_descrita_medico", e.target.value)} />
-          </Campo>
-          <Campo label="Causa aplicando las reglas de clasificación" htmlFor="causa_aplicando_reglas">
-            <TextArea id="causa_aplicando_reglas" value={form.causa_aplicando_reglas} onChange={(e) => cambiar("causa_aplicando_reglas", e.target.value)} />
-          </Campo>
-          <Campo label="Causa — primera parte" htmlFor="causa_primera_parte">
-            <TextArea id="causa_primera_parte" value={form.causa_primera_parte} onChange={(e) => cambiar("causa_primera_parte", e.target.value)} />
-          </Campo>
-          <Campo label="Causa — segunda parte" htmlFor="causa_segunda_parte">
-            <TextArea id="causa_segunda_parte" value={form.causa_segunda_parte} onChange={(e) => cambiar("causa_segunda_parte", e.target.value)} />
-          </Campo>
-          <Campo label="Intervalo entre inicio y muerte" htmlFor="intervalo_enf_muerte">
-            <Input id="intervalo_enf_muerte" value={form.intervalo_enf_muerte} onChange={(e) => cambiar("intervalo_enf_muerte", e.target.value)} placeholder="Ej.: años, meses, días, horas" />
-          </Campo>
-          <label className="checkbox">
-            <input type="checkbox" checked={form.embarazo_o_puerperio} disabled={!sexoFemenino} onChange={(e) => cambiar("embarazo_o_puerperio", e.target.checked)} />
-            Defunción materna (embarazo/puerperio){sexoFemenino ? "" : " — solo sexo femenino"}
-          </label>
-          <label className="checkbox">
-            <input type="checkbox" checked={form.autopsia} onChange={(e) => cambiar("autopsia", e.target.checked)} />
-            Se realizó autopsia
-          </label>
-          <label className="checkbox">
-            <input type="checkbox" checked={form.embalsamado} onChange={(e) => cambiar("embalsamado", e.target.checked)} />
-            Embalsamado
-          </label>
+          <div className="grid-causas">
+            <Campo label="Causa descrita por el médico" htmlFor="causa_descrita_medico">
+              <TextArea id="causa_descrita_medico" value={form.causa_descrita_medico} onChange={(e) => cambiar("causa_descrita_medico", e.target.value)} />
+            </Campo>
+            <Campo label="Causa aplicando las reglas de clasificación" htmlFor="causa_aplicando_reglas">
+              <TextArea id="causa_aplicando_reglas" value={form.causa_aplicando_reglas} onChange={(e) => cambiar("causa_aplicando_reglas", e.target.value)} />
+            </Campo>
+            <Campo label="Causa — primera parte" htmlFor="causa_primera_parte">
+              <TextArea id="causa_primera_parte" value={form.causa_primera_parte} onChange={(e) => cambiar("causa_primera_parte", e.target.value)} />
+            </Campo>
+            <Campo label="Causa — segunda parte" htmlFor="causa_segunda_parte">
+              <TextArea id="causa_segunda_parte" value={form.causa_segunda_parte} onChange={(e) => cambiar("causa_segunda_parte", e.target.value)} />
+            </Campo>
+            <Campo label="Intervalo entre inicio y muerte" htmlFor="intervalo_enf_muerte">
+              <Input id="intervalo_enf_muerte" value={form.intervalo_enf_muerte} onChange={(e) => cambiar("intervalo_enf_muerte", e.target.value)} placeholder="Ej.: años, meses, días, horas" />
+            </Campo>
+          </div>
+          <div className="grupo-check">
+            <label className="checkbox">
+              <input type="checkbox" checked={form.embarazo_o_puerperio} disabled={!sexoFemenino} onChange={(e) => cambiar("embarazo_o_puerperio", e.target.checked)} />
+              Defunción materna (embarazo/puerperio){sexoFemenino ? "" : " — solo sexo femenino"}
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={form.autopsia} onChange={(e) => cambiar("autopsia", e.target.checked)} />
+              Se realizó autopsia
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={form.embalsamado} onChange={(e) => cambiar("embalsamado", e.target.checked)} />
+              Embalsamado
+            </label>
+          </div>
           <h3 className="subseccion">Diagnóstico confirmado por</h3>
-          <label className="checkbox">
-            <input type="checkbox" checked={form.diagnostico_examen_cadaver} onChange={(e) => cambiar("diagnostico_examen_cadaver", e.target.checked)} />
-            Examen del cadáver
-          </label>
-          <label className="checkbox">
-            <input type="checkbox" checked={form.diagnostico_examen_laboratorio} onChange={(e) => cambiar("diagnostico_examen_laboratorio", e.target.checked)} />
-            Examen de laboratorio
-          </label>
-          <label className="checkbox">
-            <input type="checkbox" checked={form.diagnostico_historia_clinica} onChange={(e) => cambiar("diagnostico_historia_clinica", e.target.checked)} />
-            Historia clínica
-          </label>
-          <label className="checkbox">
-            <input type="checkbox" checked={form.diagnostico_interrogatorio_familiar} onChange={(e) => cambiar("diagnostico_interrogatorio_familiar", e.target.checked)} />
-            Interrogatorio familiar o testigo
-          </label>
+          <div className="grupo-check">
+            <label className="checkbox">
+              <input type="checkbox" checked={form.diagnostico_examen_cadaver} onChange={(e) => cambiar("diagnostico_examen_cadaver", e.target.checked)} />
+              Examen del cadáver
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={form.diagnostico_examen_laboratorio} onChange={(e) => cambiar("diagnostico_examen_laboratorio", e.target.checked)} />
+              Examen de laboratorio
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={form.diagnostico_historia_clinica} onChange={(e) => cambiar("diagnostico_historia_clinica", e.target.checked)} />
+              Historia clínica
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={form.diagnostico_interrogatorio_familiar} onChange={(e) => cambiar("diagnostico_interrogatorio_familiar", e.target.checked)} />
+              Interrogatorio familiar o testigo
+            </label>
+          </div>
           <Campo label="Si es otro medio, indique" htmlFor="diagnostico_otro">
             <Input id="diagnostico_otro" value={form.diagnostico_otro} onChange={(e) => cambiar("diagnostico_otro", e.target.value)} />
           </Campo>
           <h3 className="subseccion">Cirugía</h3>
-          <label className="checkbox">
+          <label className="checkbox bloque-completo">
             <input type="checkbox" checked={form.cirugia} onChange={(e) => cambiar("cirugia", e.target.checked)} />
             Tuvo alguna cirugía
           </label>
-          <Campo label="Fecha de la última cirugía" htmlFor="fecha_ultima_cirugia">
-            <Input id="fecha_ultima_cirugia" type="date" value={form.fecha_ultima_cirugia} onChange={(e) => cambiar("fecha_ultima_cirugia", e.target.value)} />
-          </Campo>
-          <Campo label="Breve descripción de la cirugía" htmlFor="descripcion_cirugia">
-            <Input id="descripcion_cirugia" value={form.descripcion_cirugia} onChange={(e) => cambiar("descripcion_cirugia", e.target.value)} />
-          </Campo>
+          <div className="grid-causas">
+            <Campo label="Fecha de la última cirugía" htmlFor="fecha_ultima_cirugia">
+              <Input id="fecha_ultima_cirugia" type="date" value={form.fecha_ultima_cirugia} onChange={(e) => cambiar("fecha_ultima_cirugia", e.target.value)} />
+            </Campo>
+            <Campo label="Breve descripción de la cirugía" htmlFor="descripcion_cirugia">
+              <Input id="descripcion_cirugia" value={form.descripcion_cirugia} onChange={(e) => cambiar("descripcion_cirugia", e.target.value)} />
+            </Campo>
+          </div>
         </Seccion>
 
         <Seccion titulo="6. Médico certificador">
