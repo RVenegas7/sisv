@@ -8,15 +8,15 @@
 #  Es el paso que reemplaza a la fase `repl` del motor legacy: en vez de
 #  reconstruir TEMP.T_* con PL/SQL (plan B, replicar_controlado.sql), se carga
 #  con sqlldr desde los CSV que SISV ya produce fielmente (PENDIENTES.md §38,
-#  §39.6.3). El log de esta carga es el nuevo `repllar1.log` del sobre.
+#  §39.6.3). El log de esta carga es el nuevo `replLAR1.log` del sobre.
 #
 #  FLUJO COMPLETO DEL SOBRE (5 archivos que espera el central, §39.6):
 #    1. exportar_rutalara           -> los 83 CSV (el contenido).
 #    2. generar_ctl_sqlldr.py       -> los .ctl (este puente CSV -> TEMP).
-#    3. cargar_temp_sqlldr.sh       -> TEMP cargado + repllar1.log (este guion).
+#    3. cargar_temp_sqlldr.sh       -> TEMP cargado + replLAR1.log (este guion).
 #    4. generar_paquete_live.sh armar --con-stub
 #                                   -> routlar1.dmp + routlar1.log (exp de TEMP)
-#                                      + repllar1.log (de aquí) + 2 logs stub.
+#                                      + replLAR1.log (de aquí) + 2 logs stub.
 #       El sobre final lleva los 5 archivos que exige el central.
 #
 #  DÓNDE SE EJECUTA: en el servidor de la oficina (192.168.5.200), que es donde
@@ -41,8 +41,8 @@
 #        --usuario respaldo --clave respaldo
 #
 #  SALIDA:
-#    - <dest>/repllar1.log        log concatenado de todas las cargas (el que va
-#                                 al sobre como repllar1.log).
+#    - <dest>/replLAR1.log        log concatenado de todas las cargas (el que va
+#                                 al sobre como replLAR1.log).
 #    - <dest>/<tabla>.log         log individual de cada sqlldr.
 #    - un resumen final por tabla (filas cargadas / rechazadas).
 # =============================================================================
@@ -78,7 +78,7 @@ done
 [ -d "$CSV_DIR" ] || { echo "no existe el directorio de CSV $CSV_DIR" >&2; exit 1; }
 
 mkdir -p "$DEST"
-LOG_GRANDE="$DEST/repllar1.log"
+LOG_GRANDE="$DEST/replLAR1.log"
 : > "$LOG_GRANDE"
 
 info() { echo "  $*"; }
@@ -124,7 +124,7 @@ for t in "${TABLAS[@]}"; do
     TOTAL_FILAS=$((TOTAL_FILAS + filas))
   fi
 
-  # Se anexa igual al log grande (para dejar el repllar1.log con el detalle).
+  # Se anexa igual al log grande (para dejar el replLAR1.log con el detalle).
   {
     echo "===== $t ====="
     cat "$DEST/$t.log" 2>/dev/null || true
@@ -135,7 +135,7 @@ done
 echo
 echo "-------------------------------------------------------------------"
 echo "  resumen: ${#TABLAS[@]} tablas, $TOTAL_FILAS filas cargadas, $FALLOS con error"
-echo "  repllar1.log -> $LOG_GRANDE"
+echo "  replLAR1.log -> $LOG_GRANDE"
 
 # Un .bad con contenido = filas rechazadas: eso es un fallo que no se puede
 # ignorar (sería el equivalente a las filas que el `imp` perdía, §43.1).
@@ -152,4 +152,4 @@ fi
 
 echo
 echo "  OK. Siguiente paso: generar_paquete_live.sh armar --con-stub"
-echo "  (el repllar1.log ya está en $LOG_GRANDE)."
+echo "  (el replLAR1.log ya está en $LOG_GRANDE)."

@@ -40,18 +40,12 @@ SOLAPES="${SOLAPES:-7}"
 
 # Los 5 archivos que tiene que traer el sobre.
 #
-# OJO, 30/09/2026: el quinto NO se llama "repllar1.log" y hace meses que no.
-# Ningun script de SincFich lo produce: la fase de replicacion que arma
-# TEMP.T_* desde SISMAI.EVENTOS_SINC hace SPOOL a nombres por modulo
-#   C:\sincfich\mort\repllar1_mort.log   (cr_repli_mort.sql:1)
-#   C:\sincfich\nata\replla1_nata.log    (cr_repli_nata.sql:1)
-# y el "repllar1.log" plano venia del motor viejo de copia, ya retirado. Los
-# sobres del 21/09 (sincronizado/) traen los dos nombres con sufijo.
-# Por eso el preflight daba FALLO todas las semanas desde el 08/09 sin que
-# faltara nada: estaba buscando un archivo que el sistema no genera.
-# Se acepta cualquiera de los dos, que es lo que realmente puede aparecer.
+# El quinto archivo se llama "replLAR1.log" (con LAR1 en mayusculas) segun el
+# SPOOL corregido de cr_repli.sql (13/11/2026, migracion/cliente_windows/).
+# Se aceptan tambien los nombres historicos por modulo/sufijo para no romper
+# la revision de sobres viejos.
 ESPERADOS="bloqlar1.log copyhistlar1.log routlar1.log routlar1.dmp"
-ESPERADOS_REPL="repllar1_mort.log replla1_nata.log repllar1.log"
+ESPERADOS_REPL="replLAR1.log repllar1_mort.log replla1_nata.log repllar1.log"
 
 OK=0
 AVISOS=0

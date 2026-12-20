@@ -8,13 +8,13 @@
 #  Los 5 archivos del paquete real (routlar1_482026_1526.ZIP, 04/08/2026):
 #     routlar1.dmp       exp del usuario TEMP  -> las 83 tablas T_*
 #     routlar1.log       log de ese exp        -> "N rows exported" por tabla
-#     repllar1.log       spool de la fase de replicacion
+#     replLAR1.log       spool de la fase de replicacion
 #     copyhistlar1.log   spool de la fase de historial
 #     bloqlar1.log       spool de la fase de bloqueo
 #
 #  Qué es real y qué no en la simulación:
 #     REAL  -> routlar1.dmp y routlar1.log (exp de verdad del usuario TEMP)
-#     REAL  -> repllar1.log (es la salida de replicar_controlado.sql, que hace
+#     REAL  -> replLAR1.log (es la salida de replicar_controlado.sql, que hace
 #             de fase de replicación)
 #     STUB  -> copyhistlar1.log y bloqlar1.log. Esas dos fases no están
 #             reconstruidas (ver PENDIENTES.md 17.13); se generan como
@@ -60,10 +60,10 @@ docker cp "$CONT":/tmp/routlar1.log "$WORK/routlar1.log" >/dev/null
 [ -s "$WORK/routlar1.dmp" ] || { cat "$WORK/exp.txt"; die "el exp no produjo dump"; }
 info "   dmp: $(du -h "$WORK/routlar1.dmp" | cut -f1)   log: $(du -h "$WORK/routlar1.log" | cut -f1)"
 
-# --- 2. repllar1.log: la salida de la fase de replicacion -------------------
-info "2. repllar1.log"
+# --- 2. replLAR1.log: la salida de la fase de replicacion -------------------
+info "2. replLAR1.log"
 if [ -f "${DIR_AUDIT:-"$RAIZ/auditoria"}/replicar_ejecucion.txt" ]; then
-  cp "${DIR_AUDIT:-"$RAIZ/auditoria"}/replicar_ejecucion.txt" "$WORK/repllar1.log"
+  cp "${DIR_AUDIT:-"$RAIZ/auditoria"}/replicar_ejecucion.txt" "$WORK/replLAR1.log"
 else
   docker exec "$CONT" bash -c "test -f /tmp/rep_run.sql && echo existe" >/dev/null 2>&1 \
     && die "falta ${DIR_AUDIT:-"$RAIZ/auditoria"}/replicar_ejecucion.txt (guarde la salida de replicar_controlado.sql)"
@@ -90,7 +90,7 @@ EOF
 # --- 5. el ZIP con los 5 archivos -------------------------------------------
 info "5. empaquetando"
 ( cd "$WORK" && zip -q -X "$SALIDA/$NOMBRE.ZIP" \
-    routlar1.dmp routlar1.log repllar1.log copyhistlar1.log bloqlar1.log )
+    routlar1.dmp routlar1.log replLAR1.log copyhistlar1.log bloqlar1.log )
 
 ZIP="$SALIDA/$NOMBRE.ZIP"
 info "   $ZIP  ($(du -h "$ZIP" | cut -f1))"
@@ -103,7 +103,7 @@ unzip -l "$ZIP"    | sed -n '4,12p'
 echo
 info "tamano de cada archivo"
 printf "  %-20s %12s %12s\n" ARCHIVO REAL SIMULADO
-for f in routlar1.dmp routlar1.log repllar1.log copyhistlar1.log bloqlar1.log; do
+for f in routlar1.dmp routlar1.log replLAR1.log copyhistlar1.log bloqlar1.log; do
   r=$(unzip -l "$REF" "$f" 2>/dev/null | awk 'NR==4{print $1}')
   s=$(stat -c%s "$WORK/$f")
   printf "  %-20s %12s %12s\n" "$f" "${r:-0}" "$s"

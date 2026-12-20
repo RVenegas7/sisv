@@ -9,7 +9,7 @@
 #  QUE HACE Y QUE NO HACE
 #    - El `exp` del usuario TEMP y su log: REAL (es el que produce routlar1.dmp
 #      y routlar1.log, los dos archivos grandes del sobre).
-#    - repllar1.log: la salida de replicar_controlado_live.sh, que hace de fase
+#    - replLAR1.log: la salida de replicar_controlado_live.sh, que hace de fase
 #      de replicacion. REAL, pero solo si se le pasa el log de la corrida del dia.
 #    - copyhistlar1.log y bloqlar1.log: las fases NO estan reconstruidas. Por
 #      defecto este guion SE NIEGA a inventarlas; con --con-stub escribe marcadores
@@ -241,16 +241,16 @@ else
   AVISOS=$((AVISOS+1))
 fi
 
-# 5. El repllar1.log tiene que ser de HOY (el de la corrida que se acaba de hacer).
+# 5. El replLAR1.log tiene que ser de HOY (el de la corrida que se acaba de hacer).
 REPL_LOG="$(ls -1t "$RAIZ"/auditoria/replicar_controlado_ejecutar_*.txt 2>/dev/null | head -1 || true)"
 if [ -z "$REPL_LOG" ]; then
   echo "  BLOQUEA  no hay ningun log de replicar_controlado_live.sh ejecutar en auditoria/"
   BLOQUEOS=$((BLOQUEOS+1))
 elif [ "$(date -r "$REPL_LOG" +%Y%m%d)" != "$(date +%Y%m%d)" ]; then
-  echo "  AVISO  el repllar1.log mas reciente es de HIER: $(basename "$REPL_LOG")"
+  echo "  AVISO  el replLAR1.log mas reciente es de HIER: $(basename "$REPL_LOG")"
   AVISOS=$((AVISOS+1))
 else
-  info "repllar1.log a usar        : $(basename "$REPL_LOG")"
+  info "replLAR1.log a usar        : $(basename "$REPL_LOG")"
 fi
 
 echo
@@ -265,7 +265,7 @@ info "PREFLIGHT OK ($AVISOS aviso(s)). El sobre se puede armar."
 # =============================================================================
 sep "ARMAR EL SOBRE  $NOMBRE"
 echo "  REAL     : routlar1.dmp, routlar1.log  (exp del usuario TEMP)"
-echo "  REAL     : repllar1.log                (salida de replicar_controlado.sql)"
+echo "  REAL     : replLAR1.log                (salida de replicar_controlado.sql)"
 if [ "$CON_STUB" = 1 ]; then
   echo "  STUB     : copyhistlar1.log, bloqlar1.log  (fases NO reconstruidas)"
 else
@@ -307,10 +307,10 @@ scp_del_servidor "$DIR_SERV/${NOMBRE}.dmp"  "$DESTINO/routlar1.dmp"
 scp_del_servidor "$DIR_SERV/${NOMBRE}.log" "$DESTINO/routlar1.log"
 info "descargados: routlar1.dmp ($(du -h "$DESTINO/routlar1.dmp" | cut -f1)),  routlar1.log ($(du -h "$DESTINO/routlar1.log" | cut -f1))"
 
-# --- 2. repllar1.log: la salida de la replicacion ---------------------------
-sep "2/5  repllar1.log (salida de replicar_controlado.sql)"
-cp "$REPL_LOG" "$DESTINO/repllar1.log"
-info "$(basename "$REPL_LOG") -> repllar1.log ($(wc -l < "$DESTINO/repllar1.log") lineas)"
+# --- 2. replLAR1.log: la salida de la replicacion ---------------------------
+sep "2/5  replLAR1.log (salida de replicar_controlado.sql)"
+cp "$REPL_LOG" "$DESTINO/replLAR1.log"
+info "$(basename "$REPL_LOG") -> replLAR1.log ($(wc -l < "$DESTINO/replLAR1.log") lineas)"
 
 # --- 3. y 4. los dos logs que no estan reconstruidos ------------------------
 sep "3/5  y 4/5  copyhistlar1.log y bloqlar1.log  (STUB)"
@@ -334,7 +334,7 @@ info "escritos (marcadores). NO son los logs del original."
 # --- 5. el ZIP con los 5 archivos -------------------------------------------
 sep "5/5  empaquetando y verificando"
 ( cd "$DESTINO" && zip -q -X -j "${NOMBRE}.ZIP" \
-    routlar1.dmp routlar1.log repllar1.log copyhistlar1.log bloqlar1.log )
+    routlar1.dmp routlar1.log replLAR1.log copyhistlar1.log bloqlar1.log )
 
 ZIP="$DESTINO/${NOMBRE}.ZIP"
 NENTRADAS="$(unzip -l "$ZIP" | tail -1 | awk '{print $2}')"
@@ -345,7 +345,7 @@ info "contenido del sobre"
 unzip -l "$ZIP" | sed -n '4,10p' | sed 's/^/    /'
 echo
 info "huellas (para el acta de entrega; van fuera del ZIP, el sobre lleva 5)"
-( cd "$DESTINO" && sha256sum routlar1.dmp routlar1.log repllar1.log \
+( cd "$DESTINO" && sha256sum routlar1.dmp routlar1.log replLAR1.log \
                             copyhistlar1.log bloqlar1.log "${NOMBRE}.ZIP" ) \
   | tee "$DESTINO/SHA256SUMS.txt" | sed 's/^/    /'
 
