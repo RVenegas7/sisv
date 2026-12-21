@@ -143,6 +143,21 @@ anterior, el `docker cp "$WORK/."` vuelve a copiar los `imp_*.log` del host, que
 `WORK=/var/tmp/espejo_<fecha>`. **Arreglo aplicado en `actualizar_espejo_pg.sh`**: antes de importar
 se borran los `imp_*.log`/`counts_*.txt` viejos de `/tmp/dmp` y se ajusta el dueño a `oracle`.
 
+## Estado del espejo al 16/12/2026 (refresco en la oficina)
+
+`exp` del 16/12 11:15 (SISMAI 1,1 GB · HISTORICO 96 MB · INBDLAR1 y TEMP 3 MB), copiado a
+`respaldo/respaldos_sismai/20261216/` con SHA256 verificado; `WORK=/var/tmp/espejo_20261216` y
+`imp SHOW=Y` OK (350/83/10/83 objetos). Rechazos BYTE reparados y verificación **348/348 tablas sin
+diferencias**. `CASOS_MMI` **10.871**.
+
+- ETL completo (con `lara_2019_2020.xlsx`): nacimientos **442.748** (+471), defunciones
+  **194.129** (+190), fichas **23.280** (MI 10.871 / violenta 12.409), consolidados ENO **92.963**
+  (+248), EPI-15 **22.002** (+19), registradores **3.974** (+8), organizaciones **995** (sin
+  cambios), CIE-10 **14.362**.
+- Dump para casa: `descarga/sis_salud_db_2026-12-16.dump` (220 MB) + `descarga/SHA256SUMS`.
+- Respaldo previo de la BD de la oficina: `respaldo/pre_refresco_20261216.dump` (220 MB).
+- Copia en pendrive: `/media/program/Ventoy/sisv_2026-12-16/` (hash verificado; pendrive al 100 %).
+
 ## Centros que la oficina agrupa y el certificado separa
 
 Los dos `HOSP. DR. PASTOR OROPEZA` (IVSS/Barquisimeto vs Carora) comparten la org 800 de la oficina;

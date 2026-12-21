@@ -5665,3 +5665,58 @@ código en el legacy: solo se marcan pendientes con `--marcar-violentas` (decisi
   las semanas del mes cuadra con el total mensual; tocar `ReportesMMMNView` (backend) y
   `RegistroMMMN.jsx` (frontend), con pruebas en `ReportesMMMNViewTests` y el test de la página.
 
+
+## 56. [HECHO 16/12/2026] Refresco del espejo de la oficina con la data del 16/12
+
+- **Origen:** `exp` del 16/12 11:15 desde `192.168.5.200` → `/home/respaldo/respaldo_20261216_1115`
+  (SISMAI 1,1 GB · HISTORICO 96 MB · INBDLAR1 y TEMP 3 MB). `imp SHOW=Y` OK en los 4 esquemas
+  (350/83/10/83 objetos) y SHA256 verificados tras copiarlos a
+  `respaldo/respaldos_sismai/20261216/` (renombrados a `SISMAI.dmp`…).
+- **Importación:** `DUMPDIR=respaldo/respaldos_sismai/20261216`, `WORK=/var/tmp/espejo_20261216`
+  (nuevo, sin reutilizar el del 09/12). Rechazos BYTE reparados y verificación **348/348 tablas sin
+  diferencias**.
+- **ETL completo** (con `lara_2019_2020.xlsx` de la raíz): nacimientos **442.748** (+471),
+  defunciones **194.129** (+190), fichas **23.280** (MI 10.871 / violenta 12.409), consolidados
+  ENO **92.963** (+248), EPI-15 **22.002** (+19), registradores **3.974** (+8), organizaciones
+  **995** (sin cambios), CIE-10 **14.362**. `CASOS_MMI` **10.871** (+11).
+- **Salidas:** `descarga/sis_salud_db_2026-12-16.dump` (220 MB, SHA256
+  `0a7eccb265f70b7ef9781dc8c980bdfebe69d7e390c22f80cb0c90ff3a7b5e41`) + `descarga/SHA256SUMS`;
+  respaldo previo de la BD de la oficina `respaldo/pre_refresco_20261216.dump` (220 MB).
+- **Pendrive:** copia en `/media/program/Ventoy/sisv_2026-12-16/` (dump + `SHA256SUMS.txt` +
+  `LEEME.txt`), hash verificado sobre el pendrive. Queda al 100 % (107 MB libres).
+- **Pendiente:** aplicar el dump en casa (`aplicar_dump_oficina.sh`) y verificar el sobre del 08/12
+  y 15/12 contra el espejo (§38).
+
+## 57. [ANÁLISIS 16/12/2026 — decidir con la encargada] Casos MMI sin certificado: no aparecen en MI
+
+- **Pregunta:** validaron los certificados **5146401, 5146396, 5146408 y 5146406** y no salen en la
+  **semana 47 MI** (22–28/11/2026).
+- **Diagnóstico:** los 4 existen en `sismai."CASOS_MMI"` (no en `sismai."CERTIFICADO"`), con
+  ocurrencia 23-24/11, `EDAD` 1-17 D, centro HOSP. CENTRAL UNIV. DR. ANTONIO MARIA PINEDA y MSDS en
+  la nota; se cargaron al legacy el 14-15/12 (YASMINMORB). El refresco del 16/12 ya los trajo a
+  SISV como fichas `LEGACY-MMI` (ids 197144–197147). **MI se cuenta desde `Defuncion`
+  (certificados, `views.py:1817`)**, no desde `CASOS_MMI`: en la semana 47 hay 43 defunciones y
+  ninguna con edad <1 año, por eso MI = 0. En 5146390–5146415 `CERTIFICADO` solo tiene 5146404,
+  5146405, 5146407, 5146410, 5146414 y 5146415, todos adultos.
+- **Barrido (10.871 CASOS_MMI vs CERTIFICADO, 16/12/2026):** 3.352 coinciden por nº MSDS+año,
+  1.983 por nombre+fecha, 24 con nº solo en certificado de otro año y **5.512 sin certificado**
+  (2009-2015 concentra la mayor parte; `NUMEROMSDS` está vacío antes de 2022). Por año reciente:
+  **2024: 12** (10 MI + 2 MM), **2025: 4** (MI), **2026: 14** (13 MI + 1 MM), de los cuales 8
+  `CASOS_MMI` son de la semana 47 (7 <1 año). Parte del "sin certificado" reciente tiene
+  certificado con **typo** de número, año o nombre (p. ej. cert 4965585 vs MMI 4965583; cert
+  4832280 vs 4862280; cert 9555732 vs 4955732; cert 4861616 sin número en MMI): ver detalle en el
+  informe.
+- **Informe:** `auditoria/informe_mmi_sin_certificado_2026-12-16.md` (metodología, cuadro por año,
+  los 33 casos 2024-2026 y propuesta).
+- **Propuesta (no se ha cambiado código ni definiciones):**
+  1. Crear `conciliar_mmi` (dry-run, `--ejecutar`, `--csv` BOM, tests) con clasificación
+     `CUADRA` / `DIFERENCIA` / `SOLO_MMI` por año-semana-centro (`DOCUMENTO.TIPO = 23`), acta en
+     `auditoria/` y documentación en `conciliacion.md`.
+  2. Entregar a la oficina el listado `SOLO_MMI` 2024-2026 para que confirmen si existen los
+     certificados y los registren en `CERTIFICADO` (o en SISV Carga de defunciones). No escribir en
+     Oracle.
+  3. Si hay MI sin certificado que nunca lo tendrán: decisión explícita. Recomendado: MI oficial
+     sigue desde certificados y los `CASOS_MMI` sin certificado se muestran en columna/aviso
+     separado «sin certificado» (no suman al total), como MM. Ampliar la fuente de MI requeriría
+     decisión documentada en `definiciones-datos.md`.
+  4. Semana 47: pedir constancia de los 7 certificados MMI <1 año y cargarlos.
