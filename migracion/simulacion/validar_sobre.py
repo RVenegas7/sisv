@@ -39,7 +39,9 @@ def validar_regla(mapeo, env):
             linea = linea.rstrip("\n")
             if not linea:
                 continue
-            tabla_ev, evento, _f, id_ev = linea.split("|")
+            # SQL*Plus rellena las columnas hasta el ancho del formato: recortar
+            # cada campo para no comparar IDs con espacios a la derecha.
+            tabla_ev, evento, _f, id_ev = (x.strip() for x in linea.split("|"))
             if (tabla_ev, id_ev) in vistos:
                 continue
             vistos.add((tabla_ev, id_ev))
@@ -114,7 +116,8 @@ def main():
         print(f"   DIF {t}: sisv={ns} dmp={nd} solo_sisv={ss} solo_dmp={sd}")
     for t, n in extras:
         print(f"   (SISV selecciona {t} ({n} ids) pero el sobre real no trae esa tabla — §34)")
-    print("   T_AUDITORIA: viaja completa por diseño (no event-driven) — SISV no la genera (§16)\n")
+    print("   T_AUDITORIA: viaja completa por diseño desde SISMAI.SMP_JOB_HISTORY_U "
+          "(no event-driven; contenido en comparar_contenido.py)\n")
 
     exactas_c, dif_c, ausentes = validar_columnas(spec["columnas"], env)
     print(f"2) COLUMNAS: {exactas_c}/{len(spec['columnas'])} exactas (nombre+orden)")
@@ -127,8 +130,7 @@ def main():
 
     ok = (dif_r == 0 and not detalles)
     if ok:
-        print("\nRESULTADO: CONTRATO EQUIVALENTE ✔  "
-              "(T_CERTNACI ausente del sobre real: defecto del legado, §34)")
+        print("\nRESULTADO: CONTRATO EQUIVALENTE ✔")
     else:
         print("\nRESULTADO: hay diferencias ✘")
     return 0 if ok else 1

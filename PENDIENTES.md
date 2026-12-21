@@ -5720,3 +5720,78 @@ código en el legacy: solo se marcan pendientes con `--marcar-violentas` (decisi
      separado «sin certificado» (no suman al total), como MM. Ampliar la fuente de MI requeriría
      decisión documentada en `definiciones-datos.md`.
   4. Semana 47: pedir constancia de los 7 certificados MMI <1 año y cargarlos.
+
+## 58. [HECHO 21/12/2026] Sobre legacy: `T_EVENTOS` con `STATUS`/`AMS`, `T_CERTNACI` con `VALIDADO`/`ID_OLD` y validadores corregidos
+
+Cierra las brechas de datos/estructura de la comparación del sobre real del **15/12/2026**
+(`routlar1_15122026_1253.ZIP`) contra el generador SISV:
+
+- **`exportar_rutalara.py`**: `T_EVENTOS.csv` ahora lleva las **6 columnas** del DDL real
+  (`TABLA|EVENTO|FECHA|ID|STATUS|AMS`), leyendo `STATUS` y `AMS` de `sismai.EVENTOS`; los valores
+  nulos se emiten vacíos. `_valor_csv` centraliza el formato de fechas/números. **No se tocó la
+  selección de filas** (último evento INSERT/UPDATE en la ventana).
+- **`rutarala_spec.json` y `00_ddl_temp_04082026.sql`**: `T_CERTNACI` incorpora al final
+  `VALIDADO` (`NUMBER(1,0)`) e `ID_OLD` (`NUMBER`), total **32 columnas**.
+- **`generar_ctl_sqlldr.py`**: `T_EVENTOS_COLUMNAS` pasa a las 6 columnas; el `.ctl` de
+  `T_EVENTOS` carga `STATUS` y `AMS` (con `NULLIF`, sin FILLER). `T_CERTNACI` ya generaba `.ctl`
+  con 32 columnas.
+- **Validadores en `migracion/simulacion/`**:
+  - `preparar_entorno_validacion.sh`: `imp` usa `FROMUSER=${FROMUSER:-TEMP}` (los sobres se
+    exportan con `owner=TEMP`; antes usaba el esquema de validación y fallaba).
+  - `validar_sobre.py`: recorta cada campo del manifiesto `T_EVENTOS` (SQL*Plus rellena los IDs
+    con espacios) antes de comparar; `comparar_contenido.py` hace lo mismo para `tocados`.
+  - `extraer_contenido_iso.py`: lista `FECHAS` completa (todas las columnas DATE reales), parte
+    los `SELECT` en líneas ≤1800 caracteres (evita `SP2-0027` en `T_CERTMORT`) e incluye
+    `T_CERTNACI` en la extracción.
+- **Pruebas:** `migracion/tests_generar_ctl.py` (17 pruebas: DDL real de `T_CERTNACI`/`T_EVENTOS`,
+  `.ctl` de 6 columnas y columnas nullable omitidas) y backend
+  `ExportarRutalaraSanearTests`/`ExportarRutalaraSpecTests` (7 pruebas: línea de evento con
+  `STATUS`/`AMS`, nulos, formato de valores y 32 columnas de `T_CERTNACI`).
+- **Verificación contra el sobre real del 15/12** (entorno `ENV1512` en Oracle local + espejo):
+  `validar_sobre.py` → sel. **23/23** exacta, columnas **82/82** exactas; `T_EVENTOS` **9.713**
+  filas idénticas en 6 campos (0/20261250 8.973; 0/20261249 740); `T_CERTNACI` **496** filas
+  idénticas en 32 campos (con `VALIDADO`/`ID_OLD` vacíos); `generar_ctl_sqlldr.py` → 83 `.ctl`,
+  **18.653** filas, `T_EVENTOS.ctl` con 6 columnas y `T_CERTNACI.ctl` con 32; `extraer_contenido_iso.py`
+  sin `SP2-0027` ni errores salvo el `ORA-00904 "ID"` esperado de `T_ORGGEOG` (tabla vacía sin `ID`).
+- **Pendientes que permanecen:** reproducción exacta de los logs
+  `replLAR1.log`/`copyhistlar1.log`/`bloqlar1.log` y generación del `.dmp` con el `exp` 10g de
+  oficina (bloqueo de permisos sobre `TEMP`, §39.6.7). `T_AUDITORIA` quedó cerrada en §59.
+
+## 59. [HECHO 21/12/2026] `T_AUDITORIA` completa: `SMP_JOB_HISTORY_U` en el espejo y exportada por SISV
+
+Cierra la última brecha de datos del sobre real del **15/12/2026** (`routlar1_15122026_1253.ZIP`,
+continuación de §58):
+
+- **Contrato legacy (`migracion/cliente_windows/cr_repli.sql`):** `TEMP.T_AUDITORIA` se arma con
+  `SELECT ID,NOMBREFORMA,NOMBRETABLA,EVENTO,NOMBREREGISTRO,IDREGISTRO,PC,HUSUARIO,FECHA_OPE,STATUS
+  FROM SISMAI.SMP_JOB_HISTORY_U WHERE STATUS IS NULL AND TO_CHAR(FECHA_OPE,'YYYY') >= '2019'`.
+  Viaja completa en cada sobre y no depende de `EVENTOS`.
+- **Espejo:** `SMP_JOB_HISTORY_U` se había excluido del espejo inicial por el filtro de ruido
+  `SMP_*`. Se añade explícitamente sin cambiar la exclusión general de `SMP_*`:
+  `migracion/espejo_agregar_smp_job_history_u.sql` crea `"sismai"."SMP_JOB_HISTORY_U"` de forma
+  idempotente y `migracion/actualizar_espejo_pg.sh` lo ejecuta antes de `espejo_generar.py`, para
+  que `imp`, `export.sql`, los conteos y la carga a PostgreSQL la incluyan (**349/349** tablas del
+  espejo; SISMAI **257**; `SMP_JOB_HISTORY_U` **2.299.488** filas). Se regeneró
+  `backend/legacy/models_legacy.py` (`manage.py mapear_legacy`): **431** tablas en los 4 esquemas
+  del mapa (sismai/inbdlar1/legacy/historico), y `legacy/tests.py` refleja el nuevo total.
+- **Generador:** `exportar_rutalara.py` (`_sql_auditoria`) emite `T_AUDITORIA.csv` con las 10
+  columnas del spec leyendo `sismai."SMP_JOB_HISTORY_U"` con el filtro legacy (`STATUS IS NULL`,
+  `TO_CHAR(FECHA_OPE,'YYYY') >= '2019'`, `ORDER BY ID`). Si falta la tabla falla con un mensaje
+  claro que indica aplicar el SQL y refrescar el espejo.
+- **Validadores:** `migracion/simulacion/extraer_contenido_iso.py` ya no salta `T_AUDITORIA`
+  (solo `T_EVENTOS`); `migracion/simulacion/validar_sobre.py` actualiza el mensaje.
+- **Pruebas:** backend `ExportarRutalaraSpecTests.test_t_auditoria_se_exporta_completa_sin_eventos`
+  y `migracion/tests_generar_ctl.py` (`test_ddl_real_t_auditoria_tiene_diez_columnas`; total **18**).
+- **Verificación contra el sobre real del 15/12 (`ENV1512`):**
+  - `T_AUDITORIA` **9.634** filas idénticas campo a campo (10 columnas) al CSV real extraído del
+    sobre, incluidos `PC`, `HUSUARIO`, `FECHA_OPE` y `STATUS` vacío.
+  - `generar_ctl_sqlldr.py` genera los **83** `.ctl` (**28.287** filas en la simulación: 9.713 de
+    `T_EVENTOS`, 9.634 de `T_AUDITORIA` y 8.940 de las tablas event-driven); `T_AUDITORIA.ctl`
+    lleva `SKIP=1`, las 10 columnas y `FECHA_OPE DATE "YYYY-MM-DD HH24:MI:SS"`.
+  - En el dump del 16/12 esas 9.634 filas ya tienen `STATUS=1`; para reproducir la ventana se
+    simuló temporalmente `STATUS=NULL` en el espejo y se restauró a los valores originales,
+    comprobado contra Oracle local: **76** filas filtradas originales, **329** `STATUS IS NULL`
+    y **2.299.488** filas totales.
+- **Pendientes que permanecen:** reproducción exacta de los logs
+  `replLAR1.log`/`copyhistlar1.log`/`bloqlar1.log` y generación del `.dmp` con el `exp` 10g de
+  oficina (bloqueo de permisos sobre `TEMP`, §39.6.7).

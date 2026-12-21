@@ -29,6 +29,45 @@ def _sanear(valor) -> str:
     return str(valor).replace("|", " ")
 
 
+def _valor_csv(valor) -> str:
+    """Formatea un valor de columna para el CSV pipe-delimited de SISV."""
+    if valor is None:
+        return ""
+    if isinstance(valor, dt.datetime):
+        return valor.strftime("%Y-%m-%d %H:%M:%S")
+    if isinstance(valor, dt.date):
+        return valor.isoformat()
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
+    return _sanear(valor)
+
+
+def _linea_evento(tabla, evento, fecha, id_, status, ams) -> str:
+    """Línea de `T_EVENTOS.csv` con las 6 columnas del DDL real de TEMP."""
+    return "|".join((
+        _sanear(tabla),
+        _sanear(evento),
+        _sanear(fecha),
+        str(id_),
+        _valor_csv(status),
+        _valor_csv(ams),
+    ))
+
+
+def _sql_auditoria(columnas) -> str:
+    """SELECT completo de T_AUDITORIA con el filtro del legacy (`cr_repli.sql`).
+
+    El legacy copia todas las filas de SISMAI.SMP_JOB_HISTORY_U con STATUS nulo y
+    año de FECHA_OPE >= 2019; no depende de eventos y viaja completa en cada sobre.
+    """
+    cols = ", ".join(f'"{c}"' for c in columnas)
+    return (
+        f'SELECT {cols} FROM sismai."SMP_JOB_HISTORY_U" '
+        'WHERE "STATUS" IS NULL AND TO_CHAR("FECHA_OPE", \'YYYY\') >= \'2019\' '
+        'ORDER BY "ID"'
+    )
+
+
 def _rango_semana(anio: int, semana: int) -> tuple[dt.date, dt.date]:
     """(inicio, fin+1) de la semana epidemiológica venezolana `semana` de `anio` (domingo→sábado).
 
@@ -76,7 +115,8 @@ class Command(BaseCommand):
         "del ruteo Oracle: viaja el ESTADO CONSOLIDADO ACTUAL de toda fila cuyo último evento en "
         "EVENTOS_SINC dentro de la ventana es INSERT(1) o UPDATE(2). Las filas con último evento "
         "DELETE(3) no viajan. Fuente de eventos: sismai.EVENTOS (espejo). "
-        "Salida: ZIP con CSV por tabla T_*, T_EVENTOS.csv y resumen de conteos estilo replLAR1.log. "
+        "Salida: ZIP con CSV por tabla T_*, T_EVENTOS.csv (6 columnas, incluidas STATUS/AMS) "
+        "y resumen de conteos estilo replLAR1.log. "
         "Referencia del contrato: enviados/routlar1_482026_1526.ZIP (04/08/2026 = SE-31, la semana del 02 al 08/08) y legancy/analisis/schema_routlar1.sql."
     )
 
@@ -132,14 +172,14 @@ class Command(BaseCommand):
         schema, tabla = opts["eventos"].split(".")
         if opts["desde"] or opts["semana"]:
             sql_ev = (
-                f'SELECT "FECHA", "TABLA", "EVENTO", "ID" FROM {schema}."{tabla}" '
+                f'SELECT "FECHA", "TABLA", "EVENTO", "ID", "STATUS", "AMS" FROM {schema}."{tabla}" '
                 f'WHERE "FECHA" >= %s AND "FECHA" < %s ORDER BY "TABLA", "ID", "FECHA" DESC'
             )
             params = (desde, hasta)
             self.stdout.write(f"Leyendo cola de eventos {opts['eventos']} [{desde} → {hasta}) …")
         else:
             sql_ev = (
-                f'SELECT "FECHA", "TABLA", "EVENTO", "ID" FROM {schema}."{tabla}" '
+                f'SELECT "FECHA", "TABLA", "EVENTO", "ID", "STATUS", "AMS" FROM {schema}."{tabla}" '
                 f'ORDER BY "TABLA", "ID", "FECHA" DESC'
             )
             params = ()
@@ -149,8 +189,8 @@ class Command(BaseCommand):
         eventos_completos = []
         with conn.cursor() as cur:
             cur.execute(sql_ev, params)
-            for fecha, t, e, i in cur:
-                eventos_completos.append((t, e, fecha, int(i)))
+            for fecha, t, e, i, status, ams in cur:
+                eventos_completos.append((t, e, fecha, int(i), status, ams))
                 key = (t, int(i))
                 if key not in ultimo_evento:
                     ultimo_evento[key] = e
@@ -172,15 +212,45 @@ class Command(BaseCommand):
         conteos = {}
         with zipfile.ZipFile(ruta_zip, "w", zipfile.ZIP_DEFLATED) as z:
             tev_filas = sorted(
-                ((t, e, fecha.isoformat(sep=" "), i) for t, e, fecha, i in eventos_completos),
+                (
+                    (t, e, fecha.isoformat(sep=" "), i, status, ams)
+                    for t, e, fecha, i, status, ams in eventos_completos
+                ),
                 key=lambda r: (r[0], r[2], r[3]),
             )
-            z.writestr("T_EVENTOS.csv", "\n".join(f"{t}|{e}|{f}|{i}" for t, e, f, i in tev_filas) + "\n")
+            z.writestr(
+                "T_EVENTOS.csv",
+                "\n".join(_linea_evento(*fila) for fila in tev_filas) + "\n",
+            )
             conteos["T_EVENTOS"] = len(tev_filas)
 
             if not opts["solo_eventos"]:
                 for destino, cols in sorted(columnas.items()):
                     if destino == "T_EVENTOS":
+                        continue
+                    if destino == "T_AUDITORIA":
+                        try:
+                            with conn.cursor() as cur:
+                                cur.execute(_sql_auditoria(cols))
+                                lineas = [
+                                    "|".join(_valor_csv(v) for v in row) for row in cur
+                                ]
+                        except psycopg.Error as exc:
+                            raise CommandError(
+                                "No se pudo leer sismai.\"SMP_JOB_HISTORY_U\" para "
+                                f"T_AUDITORIA ({exc}). Aplique "
+                                "migracion/espejo_agregar_smp_job_history_u.sql y "
+                                "refresque el espejo."
+                            ) from exc
+                        conteos[destino] = len(lineas)
+                        self.stdout.write(
+                            f"  {destino}: {len(lineas)} filas desde "
+                            "sismai.SMP_JOB_HISTORY_U (STATUS IS NULL, año >= 2019)"
+                        )
+                        z.writestr(
+                            f"{destino}.csv",
+                            "|".join(cols) + "\n" + "\n".join(lineas) + "\n",
+                        )
                         continue
                     fuente = None
                     for tabla_evento, (src, dst) in mapeo.items():
@@ -207,19 +277,7 @@ class Command(BaseCommand):
                     with conn.cursor() as cur:
                         cur.execute(sql, (ids,))
                         for row in cur:
-                            partes = []
-                            for v in row:
-                                if v is None:
-                                    partes.append("")
-                                elif isinstance(v, dt.datetime):
-                                    partes.append(v.strftime("%Y-%m-%d %H:%M:%S"))
-                                elif isinstance(v, dt.date):
-                                    partes.append(v.isoformat())
-                                elif isinstance(v, float) and v.is_integer():
-                                    partes.append(str(int(v)))
-                                else:
-                                    partes.append(_sanear(v))
-                            lineas.append("|".join(partes))
+                            lineas.append("|".join(_valor_csv(v) for v in row))
                     conteos[destino] = len(lineas)
                     self.stdout.write(f"  {destino}: {len(lineas)} filas desde {src}")
                     z.writestr(f"{destino}.csv", "|".join(cols) + "\n" + "\n".join(lineas) + "\n")

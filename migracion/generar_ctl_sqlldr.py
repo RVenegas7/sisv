@@ -24,7 +24,7 @@
 #  QUÉ GENERA
 #    - Un `.ctl` por cada CSV de exportar_rutalara, incluida `T_CERTNACI` (la
 #      tabla ya existe en el TEMP real desde el 13/11/2026; ver §34.3/§39.6.7).
-#      El manifiesto T_EVENTOS se carga también (sin cabecera, 4 de 6 columnas).
+#      El manifiesto T_EVENTOS se carga también (sin cabecera, sus 6 columnas).
 #    - Un archivo `_orden.txt` con el orden de carga y un resumen por tabla.
 #
 #  REGLAS QUE APLICA (PENDIENTES.md §39.6.3)
@@ -37,8 +37,8 @@
 #    - Tablas con solo cabecera (0 filas) cargan 0 filas sin error.
 #    - Columnas del CSV que no existen en el DDL de TEMP (p. ej. VALSEXO y
 #      VALCAUSABASICA de T_CERTMORT) se descartan con FILLER; columnas del DDL
-#      que el CSV no trae (STATUS/AMS de T_EVENTOS) quedan NULL y se comprueba
-#      que sean nullable.
+#      que el CSV no trae deben ser nullable (quedan NULL) y si son NOT NULL se
+#      falla fuerte. T_EVENTOS ya trae sus 6 columnas, incluidas STATUS y AMS.
 #    - Las columnas DATE llevan su máscara, deducida de los datos del propio CSV
 #      (se admite `YYYY-MM-DD` o `YYYY-MM-DD HH24:MI:SS`, nunca ambas mezcladas).
 #
@@ -85,7 +85,7 @@ RE_FECHA_HORA = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$')
 RE_FECHA_SOLO = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
 # Orden de columnas del manifiesto T_EVENTOS (es el único CSV sin cabecera).
-T_EVENTOS_COLUMNAS = ["TABLA", "EVENTO", "FECHA", "ID"]
+T_EVENTOS_COLUMNAS = ["TABLA", "EVENTO", "FECHA", "ID", "STATUS", "AMS"]
 
 
 def _raiz():

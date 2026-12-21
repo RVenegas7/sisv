@@ -7987,6 +7987,25 @@ class SituacionEspecial(models.Model):
         db_table = "\"sismai\".\"SITUACION_ESPECIAL\""
 
 
+class SmpJobHistoryU(models.Model):
+    id = models.FloatField(blank=True, null=True, primary_key=True, db_column='ID')
+    nombreforma = models.CharField(blank=True, null=True, db_column='NOMBREFORMA', max_length=60)
+    nombretabla = models.CharField(blank=True, null=True, db_column='NOMBRETABLA', max_length=30)
+    evento = models.FloatField(blank=True, null=True, db_column='EVENTO')
+    nombreregistro = models.CharField(blank=True, null=True, db_column='NOMBREREGISTRO', max_length=200)
+    idregistro = models.FloatField(blank=True, null=True, db_column='IDREGISTRO')
+    pc = models.CharField(blank=True, null=True, db_column='PC', max_length=20)
+    husuario = models.FloatField(blank=True, null=True, db_column='HUSUARIO')
+    fecha_ope = models.DateTimeField(blank=True, null=True, db_column='FECHA_OPE')
+    status = models.FloatField(blank=True, null=True, db_column='STATUS')
+    # EL LEGACY NO DEFINE PK en esta tabla: la primera columna es PK nominal (solo lectura).
+
+    class Meta:
+        app_label = "legacy"
+        managed = False
+        db_table = "\"sismai\".\"SMP_JOB_HISTORY_U\""
+
+
 class Tablasis(models.Model):
     id = models.FloatField(blank=True, null=True, primary_key=True, db_column='ID')
     creator = models.CharField(blank=True, null=True, db_column='CREATOR', max_length=12)
@@ -9006,6 +9025,7 @@ __all__ = [
     "SitioOcurrencia",
     "Situacionaccidente",
     "SituacionEspecial",
+    "SmpJobHistoryU",
     "Tablasis",
     "TableConfig",
     "Temponombre",

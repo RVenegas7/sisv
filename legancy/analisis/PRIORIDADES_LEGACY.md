@@ -15,26 +15,26 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 |---|---|
 | P1 | 32 |
 | P2 | 185 |
-| P3 | 213 |
+| P3 | 214 |
 
 ## Inventario (filas aproximadas, ordenado por prioridad y tamaño)
 
 | Tier | Esquema | Tabla | Tipo | Filas (aprox) | Col | PK | FKs | Nota |
 |---|---|---|---|---|---|---|---|---|
-| P1 | `sismai` | `RENGLONTELE` | tabla | 2.663.432 | 12 | 0 | 0 | Consolidado semanal RENGLONTELE (morbilidad, EPI-12) |
-| P1 | `sismai` | `RENGLON_EPI15` | tabla | 632.665 | 8 | 0 | 0 | Consolidado EPI-15 |
+| P1 | `sismai` | `RENGLONTELE` | tabla | 2.738.381 | 12 | 0 | 0 | Consolidado semanal RENGLONTELE (morbilidad, EPI-12) |
+| P1 | `sismai` | `RENGLON_EPI15` | tabla | 646.011 | 8 | 0 | 0 | Consolidado EPI-15 |
 | P1 | `sismai` | `RENGLON_DSP04` | tabla | 323.004 | 4 | 0 | 0 | Consolidado DSP-04 |
 | P1 | `sismai` | `PERSONALSALUD` | tabla | 106.979 | 27 | 0 | 0 | Personal de salud |
-| P1 | `sismai` | `ORG_GEOGRAFICA` | tabla | 58.939 | 40 | 0 | 0 | División político territorial (Estado-Municipio-Parroquia-Comunidad) |
+| P1 | `sismai` | `ORG_GEOGRAFICA` | tabla | 58.960 | 40 | 0 | 0 | División político territorial (Estado-Municipio-Parroquia-Comunidad) |
 | P1 | `sismai` | `ESTABLECIMIENTO` | tabla | 21.148 | 28 | 0 | 0 | Catálogo maestro de establecimientos (a integrar a seguridad.Organizacion) |
-| P1 | `sismai` | `CIE10` | tabla | 16.627 | 21 | 0 | 0 | Catálogo CIE-10 legacy (códigos con punto) |
-| P1 | `historico` | `EVENTOS` | tabla | 15.281 | 6 | 0 | 0 | Log de eventos procesados (STATUS != 0) |
-| P1 | `sismai` | `VALIDARCIE10` | tabla | 14.304 | 27 | 0 | 0 | Validación CIE-10 legacy (sin punto) |
+| P1 | `sismai` | `CIE10` | tabla | 16.664 | 21 | 0 | 0 | Catálogo CIE-10 legacy (códigos con punto) |
+| P1 | `historico` | `EVENTOS` | tabla | 15.707 | 6 | 0 | 0 | Log de eventos procesados (STATUS != 0) |
+| P1 | `sismai` | `VALIDARCIE10` | tabla | 14.340 | 27 | 0 | 0 | Validación CIE-10 legacy (sin punto) |
 | P1 | `sismai` | `M_VIOLENTA` | tabla | 12.409 | 9 | 0 | 0 | Violencia (accidente/homicidio/suicidio) ligada a CERTIFICADO |
-| P1 | `sismai` | `CASOS_MMI` | tabla | 10.742 | 17 | 0 | 0 | Fichas de vigilancia individuales materno-infantil (integración pendiente) |
-| P1 | `sismai` | `RENGLON_CASOSMI` | tabla | 9.993 | 14 | 0 | 0 | Causas de CASOS_MMI con CIE-10 |
-| P1 | `sismai` | `PERSONALMEDICO` | tabla | 8.607 | 13 | 0 | 0 | Personal médico firmante |
-| P1 | `sismai` | `USUARIOS` | tabla | 844 | 21 | 0 | 0 | Usuarios SISMAI (LOGIN, ESTATUS, perfil, jerarquía) |
+| P1 | `sismai` | `CASOS_MMI` | tabla | 10.871 | 17 | 0 | 0 | Fichas de vigilancia individuales materno-infantil (integración pendiente) |
+| P1 | `sismai` | `RENGLON_CASOSMI` | tabla | 10.119 | 14 | 0 | 0 | Causas de CASOS_MMI con CIE-10 |
+| P1 | `sismai` | `PERSONALMEDICO` | tabla | 8.610 | 13 | 0 | 0 | Personal médico firmante |
+| P1 | `sismai` | `USUARIOS` | tabla | 851 | 21 | 0 | 0 | Usuarios SISMAI (LOGIN, ESTATUS, perfil, jerarquía) |
 | P1 | `inbdlar1` | `T_USUARIOS` | tabla | 670 | 21 | 0 | 0 | Usuarios efectivos región Lara |
 | P1 | `sismai` | `CODIF_CIE10` | tabla | 498 | 3 | 0 | 0 | Mapeo CODIFICADOR - CIE-10 |
 | P1 | `sismai` | `INFORME_EPI` | tabla | 298 | 10 | 0 | 0 | Informe EPI agregado (CASOSP/S/X) - fuente de ConsolidadoSemanal |
@@ -53,31 +53,31 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | P1 | `sismai` | `NIVEL` | tabla | -1 | 5 | 0 | 0 | Nivel de atención (campo HNIVEL) |
 | P1 | `sismai` | `SEXO` | tabla | -1 | 5 | 0 | 0 | Catálogo de sexo (legacy: 1=Femenino, 2=Masculino) |
 | P1 | `sismai` | `USUARIO_ESTAB` | tabla | -1 | 3 | 0 | 0 | Vinculación usuario - establecimiento |
-| P2 | `sismai` | `NAC_MADRE` | tabla | 438.942 | 60 | 0 | 0 |  |
-| P2 | `sismai` | `CERTNACIMIENTO` | tabla | 438.910 | 35 | 0 | 0 |  |
-| P2 | `sismai` | `NAC_RNACIDO` | tabla | 438.646 | 21 | 0 | 0 |  |
-| P2 | `sismai` | `CAUSA_MMEDICO` | tabla | 332.337 | 10 | 0 | 0 |  |
-| P2 | `sismai` | `CAUSA_M` | tabla | 211.258 | 8 | 0 | 0 |  |
-| P2 | `sismai` | `CERTIFICADO` | tabla | 173.391 | 98 | 0 | 0 |  |
-| P2 | `sismai` | `DOCUMENTO` | tabla | 138.946 | 12 | 0 | 0 |  |
-| P2 | `sismai` | `RENGLON_RESUMEN` | tabla | 56.929 | 7 | 0 | 0 |  |
+| P2 | `sismai` | `NAC_MADRE` | tabla | 443.078 | 60 | 0 | 0 |  |
+| P2 | `sismai` | `CERTNACIMIENTO` | tabla | 443.061 | 35 | 0 | 0 |  |
+| P2 | `sismai` | `NAC_RNACIDO` | tabla | 442.747 | 21 | 0 | 0 |  |
+| P2 | `sismai` | `CAUSA_MMEDICO` | tabla | 343.176 | 10 | 0 | 0 |  |
+| P2 | `sismai` | `CAUSA_M` | tabla | 211.368 | 8 | 0 | 0 |  |
+| P2 | `sismai` | `CERTIFICADO` | tabla | 176.758 | 98 | 0 | 0 |  |
+| P2 | `sismai` | `DOCUMENTO` | tabla | 144.507 | 12 | 0 | 0 |  |
+| P2 | `sismai` | `RENGLON_RESUMEN` | tabla | 57.956 | 7 | 0 | 0 |  |
 | P2 | `sismai` | `RENGLON_SITUACION` | tabla | 30.699 | 16 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_EVENTOS` | tabla | 18.680 | 6 | 0 | 0 |  |
-| P2 | `sismai` | `M_MADRE` | tabla | 13.417 | 22 | 0 | 0 |  |
-| P2 | `sismai` | `M_FETAL` | tabla | 12.205 | 13 | 0 | 0 |  |
+| P2 | `sismai` | `M_MADRE` | tabla | 13.573 | 22 | 0 | 0 |  |
+| P2 | `sismai` | `M_FETAL` | tabla | 12.346 | 13 | 0 | 0 |  |
 | P2 | `legacy` | `T_EVENTOS` | tabla | 7.802 | 6 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_RENGRES` | tabla | 7.555 | 7 | 0 | 0 |  |
 | P2 | `legacy` | `T_AUDITORIA` | tabla | 7.403 | 10 | 0 | 0 |  |
 | P2 | `sismai` | `CAUSA_MORBOSAS` | tabla | 7.401 | 5 | 0 | 0 |  |
 | P2 | `sismai` | `ACTIVIDAD` | tabla | 6.542 | 11 | 0 | 0 |  |
 | P2 | `sismai` | `CAUSA_M_REPA` | tabla | 6.455 | 8 | 0 | 0 |  |
-| P2 | `sismai` | `NAC_ANULADOS` | tabla | 6.407 | 10 | 0 | 0 |  |
+| P2 | `sismai` | `NAC_ANULADOS` | tabla | 6.419 | 10 | 0 | 0 |  |
 | P2 | `legacy` | `T_RENGTELE` | tabla | 5.007 | 12 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_AUDITORIA` | tabla | 4.085 | 10 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_RENGSIT` | tabla | 2.654 | 16 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_RENGTELE` | tabla | 2.592 | 12 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_RESUMEN` | tabla | 1.081 | 9 | 0 | 0 |  |
-| P2 | `sismai` | `RENGLON_CASOSMM` | tabla | 749 | 18 | 0 | 0 |  |
+| P2 | `sismai` | `RENGLON_CASOSMM` | tabla | 750 | 18 | 0 | 0 |  |
 | P2 | `legacy` | `T_CAUMMEDI` | tabla | 544 | 10 | 0 | 0 |  |
 | P2 | `legacy` | `T_RENEPI15` | tabla | 521 | 8 | 0 | 0 |  |
 | P2 | `legacy` | `T_DOCUMENT` | tabla | 364 | 12 | 0 | 0 |  |
@@ -89,10 +89,13 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | P2 | `inbdlar1` | `T_MORTCAUS` | tabla | 195 | 8 | 0 | 0 |  |
 | P2 | `legacy` | `T_CERTMORT` | tabla | 185 | 98 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_CERTMORT` | tabla | 120 | 96 | 0 | 0 |  |
+| P2 | `sismai` | `EVENTOS` | tabla | 97 | 6 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_DOCUMENT` | tabla | 96 | 12 | 0 | 0 |  |
 | P2 | `legacy` | `T_MORTANUL` | tabla | 64 | 10 | 0 | 0 |  |
 | P2 | `legacy` | `T_RENGRES` | tabla | 63 | 7 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_MBASED` | tabla | 56 | 8 | 0 | 0 |  |
+| P2 | `inbdlar1` | `T_MRESPA` | tabla | 8 | 11 | 0 | 0 |  |
+| P2 | `sismai` | `NAC_TIPOREG` | tabla | 8 | 3 | 0 | 0 |  |
 | P2 | `historico` | `EVENTO2` | tabla | -1 | 6 | 0 | 0 |  |
 | P2 | `historico` | `EVENTOS_DBLINK` | tabla | -1 | 6 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_ACCILABO` | tabla | -1 | 24 | 0 | 0 |  |
@@ -128,7 +131,6 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | P2 | `inbdlar1` | `T_MORTFETA` | tabla | -1 | 13 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_MORTMADR` | tabla | -1 | 22 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_MORTVIOL` | tabla | -1 | 9 | 0 | 0 |  |
-| P2 | `inbdlar1` | `T_MRESPA` | tabla | -1 | 11 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_NOTDSP04` | tabla | -1 | 4 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_OTROTRAT` | tabla | -1 | 8 | 0 | 0 |  |
 | P2 | `inbdlar1` | `T_PACCONDE` | tabla | -1 | 5 | 0 | 0 |  |
@@ -232,27 +234,26 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | P2 | `sismai` | `CAUSA` | tabla | -1 | 3 | 0 | 0 |  |
 | P2 | `sismai` | `CAUSAANULACION` | tabla | -1 | 4 | 0 | 0 |  |
 | P2 | `sismai` | `DOCUMENTOCONS` | tabla | -1 | 12 | 0 | 0 |  |
-| P2 | `sismai` | `EVENTOS` | tabla | -1 | 6 | 0 | 0 |  |
 | P2 | `sismai` | `M_RELAPARTO` | tabla | -1 | 5 | 0 | 0 |  |
 | P2 | `sismai` | `NAC_ASISTENCIA` | tabla | -1 | 3 | 0 | 0 |  |
 | P2 | `sismai` | `NAC_TIPOPARTO` | tabla | -1 | 3 | 0 | 0 |  |
-| P2 | `sismai` | `NAC_TIPOREG` | tabla | -1 | 3 | 0 | 0 |  |
 | P2 | `sismai` | `T_DOC` | tabla | -1 | 5 | 0 | 0 |  |
-| P3 | `sismai` | `HISTDOC` | tabla | 58.596 | 6 | 0 | 0 |  |
-| P3 | `sismai` | `MONITOR_BASEDEDATOS` | tabla | 21.798 | 8 | 0 | 0 |  |
+| P3 | `sismai` | `SMP_JOB_HISTORY_U` | tabla | 2.299.738 | 10 | 0 | 0 |  |
+| P3 | `sismai` | `HISTDOC` | tabla | 64.157 | 6 | 0 | 0 |  |
+| P3 | `sismai` | `MONITOR_BASEDEDATOS` | tabla | 22.434 | 8 | 0 | 0 |  |
 | P3 | `sismai` | `DOCUMENTO_DENGUE` | tabla | 14.702 | 17 | 0 | 0 |  |
-| P3 | `sismai` | `MOR_ANULADOS` | tabla | 12.582 | 10 | 0 | 0 |  |
+| P3 | `sismai` | `MOR_ANULADOS` | tabla | 12.860 | 10 | 0 | 0 |  |
 | P3 | `sismai` | `REG_VACUNACION` | tabla | 9.876 | 14 | 0 | 0 |  |
-| P3 | `sismai` | `OCUPACION` | tabla | 8.650 | 4 | 0 | 0 |  |
-| P3 | `sismai` | `RESUMEN` | tabla | 7.810 | 9 | 0 | 0 |  |
+| P3 | `sismai` | `OCUPACION` | tabla | 8.651 | 4 | 0 | 0 |  |
+| P3 | `sismai` | `RESUMEN` | tabla | 7.940 | 9 | 0 | 0 |  |
 | P3 | `sismai` | `POB_ESTAB` | tabla | 6.529 | 7 | 0 | 0 |  |
 | P3 | `sismai` | `CODIFICADOR_EDAD` | tabla | 5.590 | 4 | 0 | 0 |  |
 | P3 | `sismai` | `PACIENTE_FICHA_EPI` | tabla | 5.326 | 30 | 0 | 0 |  |
-| P3 | `sismai` | `MONITOR_RESPALDO` | tabla | 3.114 | 11 | 0 | 0 |  |
+| P3 | `sismai` | `MONITOR_RESPALDO` | tabla | 3.192 | 11 | 0 | 0 |  |
 | P3 | `sismai` | `HOJAREPARO` | tabla | 3.060 | 17 | 0 | 0 |  |
-| P3 | `sismai` | `CASOSMM` | tabla | 2.407 | 8 | 0 | 0 |  |
+| P3 | `sismai` | `CASOSMM` | tabla | 2.452 | 8 | 0 | 0 |  |
+| P3 | `sismai` | `SEMANAS` | tabla | 2.035 | 8 | 0 | 0 |  |
 | P3 | `sismai` | `PACIENTE_COND_ESPE` | tabla | 1.639 | 5 | 0 | 0 |  |
-| P3 | `sismai` | `SEMANAS` | tabla | 1.461 | 8 | 0 | 0 |  |
 | P3 | `sismai` | `PROFESION` | tabla | 837 | 8 | 0 | 0 |  |
 | P3 | `sismai` | `ALBERGUE` | tabla | 760 | 10 | 0 | 0 |  |
 | P3 | `sismai` | `REFERENCIAEDAD` | tabla | 713 | 6 | 0 | 0 |  |
@@ -270,12 +271,18 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | P3 | `sismai` | `TABLASIS` | tabla | 72 | 17 | 0 | 0 |  |
 | P3 | `sismai` | `V_LISTA3` | tabla | 68 | 5 | 0 | 0 |  |
 | P3 | `sismai` | `INTERVENCION` | tabla | 64 | 5 | 0 | 0 |  |
+| P3 | `sismai` | `TIPOESTABLE` | tabla | 62 | 8 | 0 | 0 |  |
 | P3 | `sismai` | `SITIO_ACCIDENTE` | tabla | 61 | 4 | 0 | 0 |  |
-| P3 | `sismai` | `TIPOESTABLE` | tabla | 61 | 8 | 0 | 0 |  |
 | P3 | `sismai` | `ANATOMIA` | tabla | 58 | 5 | 0 | 0 |  |
 | P3 | `sismai` | `PAIS` | tabla | 57 | 3 | 0 | 0 |  |
-| P3 | `sismai` | `ACTIVIDADCOMUN` | tabla | 53 | 6 | 0 | 0 |  |
+| P3 | `sismai` | `ACTIVIDADCOMUN` | tabla | 55 | 6 | 0 | 0 |  |
 | P3 | `sismai` | `V_MUERTEMATERNA` | tabla | 52 | 3 | 0 | 0 |  |
+| P3 | `sismai` | `CONDICION` | tabla | 8 | 3 | 0 | 0 |  |
+| P3 | `sismai` | `CONYUGAL` | tabla | 8 | 3 | 0 | 0 |  |
+| P3 | `sismai` | `EFECTUO_HECHO` | tabla | 8 | 3 | 0 | 0 |  |
+| P3 | `sismai` | `ESPECIALIDAD` | tabla | 8 | 3 | 0 | 0 |  |
+| P3 | `sismai` | `SITIOPARTO` | tabla | 8 | 3 | 0 | 0 |  |
+| P3 | `sismai` | `TIPO_VEHICULO` | tabla | 8 | 3 | 0 | 0 |  |
 | P3 | `historico` | `ERRORES` | tabla | -1 | 7 | 0 | 0 |  |
 | P3 | `historico` | `ERRORESB` | tabla | -1 | 7 | 0 | 0 |  |
 | P3 | `historico` | `ERRORESC` | tabla | -1 | 7 | 0 | 0 |  |
@@ -319,26 +326,22 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | P3 | `sismai` | `COMPLICACIONES_SEG` | tabla | -1 | 6 | 0 | 0 |  |
 | P3 | `sismai` | `COMPLICACIONQUIRURGICA` | tabla | -1 | 6 | 0 | 0 |  |
 | P3 | `sismai` | `COMPLICACION_PROG` | tabla | -1 | 4 | 0 | 0 |  |
-| P3 | `sismai` | `CONDICION` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `CONDICIONCASO` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `CONDICIONESPECIAL` | tabla | -1 | 7 | 0 | 0 |  |
 | P3 | `sismai` | `CONDICION_INGRESO_MALARIA` | tabla | -1 | 4 | 0 | 0 |  |
 | P3 | `sismai` | `CONFIGURACION` | tabla | -1 | 8 | 0 | 0 |  |
-| P3 | `sismai` | `CONYUGAL` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `DESTINOCUERPO` | tabla | -1 | 5 | 0 | 0 |  |
 | P3 | `sismai` | `DIAGNOSTICO` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `DIAGNOSTICOS_ASOC` | tabla | -1 | 6 | 0 | 0 |  |
 | P3 | `sismai` | `DOC_CONTROL` | tabla | -1 | 4 | 0 | 0 |  |
 | P3 | `sismai` | `DOC_SOSPECHA` | tabla | -1 | 7 | 0 | 0 |  |
 | P3 | `sismai` | `DURACIONEMBARAZO` | tabla | -1 | 6 | 0 | 0 |  |
-| P3 | `sismai` | `EFECTUO_HECHO` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `EGRESOS` | tabla | -1 | 5 | 0 | 0 |  |
 | P3 | `sismai` | `ERRORES` | tabla | -1 | 7 | 0 | 0 |  |
 | P3 | `sismai` | `ERRORES_ANUARIO` | tabla | -1 | 6 | 0 | 0 |  |
 | P3 | `sismai` | `ERRORES_LABO` | tabla | -1 | 7 | 0 | 0 |  |
 | P3 | `sismai` | `ERRORES_RESI` | tabla | -1 | 7 | 0 | 0 |  |
 | P3 | `sismai` | `ERRORES_SINC` | tabla | -1 | 7 | 0 | 0 |  |
-| P3 | `sismai` | `ESPECIALIDAD` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `ESTADISTICAS` | tabla | -1 | 6 | 0 | 0 |  |
 | P3 | `sismai` | `ETNIA` | tabla | -1 | 7 | 0 | 0 |  |
 | P3 | `sismai` | `EVENTOS_LABO` | tabla | -1 | 7 | 0 | 0 |  |
@@ -416,7 +419,6 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | P3 | `sismai` | `SEMANAPESOTALLA` | tabla | -1 | 6 | 0 | 0 |  |
 | P3 | `sismai` | `SIGNOS_SINTOMAS` | tabla | -1 | 6 | 0 | 0 |  |
 | P3 | `sismai` | `SIGNOS_SINTOMAS_SEG` | tabla | -1 | 5 | 0 | 0 |  |
-| P3 | `sismai` | `SITIOPARTO` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `SITIO_M` | tabla | -1 | 5 | 0 | 0 |  |
 | P3 | `sismai` | `SITIO_MUERTE` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `SITIO_OCURRENCIA` | tabla | -1 | 3 | 0 | 0 |  |
@@ -438,7 +440,6 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | P3 | `sismai` | `TIPO_HECHO` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `TIPO_M` | tabla | -1 | 5 | 0 | 0 |  |
 | P3 | `sismai` | `TIPO_OBJETO` | tabla | -1 | 3 | 0 | 0 |  |
-| P3 | `sismai` | `TIPO_VEHICULO` | tabla | -1 | 3 | 0 | 0 |  |
 | P3 | `sismai` | `TPACIENTE` | tabla | -1 | 2 | 0 | 0 |  |
 | P3 | `sismai` | `TRANSMISION_SIDA` | tabla | -1 | 4 | 0 | 0 |  |
 | P3 | `sismai` | `TRATAMIENTO` | tabla | -1 | 8 | 0 | 0 |  |
@@ -456,7 +457,7 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 
 | Esquema | Tabla | Filas exactas |
 |---|---|---|
-| `historico` | `EVENTOS` | 15.281
+| `historico` | `EVENTOS` | 15.707
 | `inbdlar1` | `T_ESTABLE` | 0
 | `inbdlar1` | `T_ORGGEOG` | 0
 | `inbdlar1` | `T_USUARIOS` | 670
@@ -465,9 +466,9 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | `legacy` | `T_PERSMEDI` | 0
 | `legacy` | `T_USUARIOS` | 0
 | `sismai` | `CAMBIOS` | 10
-| `sismai` | `CASOS_MMI` | 10.742
+| `sismai` | `CASOS_MMI` | 10.871
 | `sismai` | `CATEGORIA_CIE10` | 4
-| `sismai` | `CIE10` | 16.627
+| `sismai` | `CIE10` | 16.664
 | `sismai` | `CODIF_CIE10` | 498
 | `sismai` | `DEPENDENCIA_ADM` | 104
 | `sismai` | `EDADES` | 162
@@ -477,14 +478,14 @@ Esquemas migrados: `sismai`, `inbdlar1`, `legacy`, `historico` (origen: Oracle 1
 | `sismai` | `LOCALIDADESTAB` | 23
 | `sismai` | `M_VIOLENTA` | 12.409
 | `sismai` | `NIVEL` | 7
-| `sismai` | `ORG_GEOGRAFICA` | 58.939
-| `sismai` | `PERSONALMEDICO` | 8.607
+| `sismai` | `ORG_GEOGRAFICA` | 58.960
+| `sismai` | `PERSONALMEDICO` | 8.610
 | `sismai` | `PERSONALSALUD` | 106.979
-| `sismai` | `RENGLONTELE` | 2.663.432
-| `sismai` | `RENGLON_CASOSMI` | 9.993
+| `sismai` | `RENGLONTELE` | 2.738.381
+| `sismai` | `RENGLON_CASOSMI` | 10.119
 | `sismai` | `RENGLON_DSP04` | 323.004
-| `sismai` | `RENGLON_EPI15` | 632.665
+| `sismai` | `RENGLON_EPI15` | 646.011
 | `sismai` | `SEXO` | 4
-| `sismai` | `USUARIOS` | 844
+| `sismai` | `USUARIOS` | 851
 | `sismai` | `USUARIO_ESTAB` | 0
-| `sismai` | `VALIDARCIE10` | 14.304
+| `sismai` | `VALIDARCIE10` | 14.340

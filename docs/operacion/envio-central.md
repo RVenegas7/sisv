@@ -82,9 +82,16 @@ Comparando los sobres reales del 14/10 y 20/10 con `manage.py exportar_rutalara`
 - **Contenido:** sin discrepancias de lógica; lo que difiere es frescura del espejo y artefactos de
   formato de fecha.
 - Herramientas reutilizables en `migracion/simulacion/` (`preparar_entorno_validacion.sh`,
-  `validar_sobre.py`, `extraer_contenido_iso.py`, `comparar_contenido.py`).
-- **Pendiente único:** repetir la comparación tras el refresco del espejo para que los conteos
-  cuadren a cero.
+  `validar_sobre.py`, `extraer_contenido_iso.py`, `comparar_contenido.py`). Corregidas el
+  21/12/2026: `imp` usa `FROMUSER=TEMP`, los IDs del manifiesto se recortan y la extracción de
+  contenido parte los `SELECT` largos y cubre todas las columnas `DATE`.
+- **Verificación 21/12/2026 (sobre del 15/12):** 23/23 tablas con selección exacta, **82/82**
+  estructuras de columnas exactas, 81 tablas de contenido sin diferencias lógicas (`T_ORGGEOG`
+  está vacía y sin `ID`), `T_EVENTOS`
+  9.713 filas idénticas en sus 6 columnas, `T_CERTNACI` 496 filas idénticas en sus 32 columnas y
+  **`T_AUDITORIA` 9.634 filas idénticas en sus 10 columnas** (desde `SISMAI.SMP_JOB_HISTORY_U`,
+  filtro `STATUS IS NULL` y año ≥ 2019; ver §59 de `PENDIENTES.md`). Sin brechas de datos ni
+  estructura en el sobre del 15/12.
 
 ## Lado SISV: producir el sobre propio (pendiente, no bloqueante)
 
@@ -98,6 +105,15 @@ SISV **produce CSV, no el `.dmp`**. La vía decidida (§39.6) es usar el Oracle 
   autorización de `INSERT` (o la cuenta de `TEMP`).
 - `generar_ctl_sqlldr.py` **ya no salta `T_CERTNACI`**: la tabla existe en el DDL del espejo y en el
   sobre real desde el 17/11.
+- **Estructura completa (21/12/2026):** `exportar_rutalara` emite `T_EVENTOS.csv` con sus 6
+  columnas (`TABLA|EVENTO|FECHA|ID|STATUS|AMS`, tomando `STATUS`/`AMS` de `sismai.EVENTOS`) y
+  `T_CERTNACI.csv` con sus 32 columnas (incluye `VALIDADO` e `ID_OLD`). `generar_ctl_sqlldr.py`
+  carga las 6 columnas de `T_EVENTOS` y las 32 de `T_CERTNACI` sin columnas NULL implícitas.
+- **`T_AUDITORIA` (21/12/2026):** `exportar_rutalara` la emite completa (9.634 filas en el sobre
+  del 15/12) desde `sismai."SMP_JOB_HISTORY_U"`, con el filtro legacy `STATUS IS NULL` y
+  `TO_CHAR(FECHA_OPE,'YYYY') >= '2019'`; la tabla se crea con
+  `migracion/espejo_agregar_smp_job_history_u.sql` y el pipeline la incluye en el espejo
+  (2.299.488 filas; 349 tablas). `generar_ctl_sqlldr.py` genera su `.ctl` de 10 columnas.
 - Los logs `bloqlar1`/`copyhistlar1` **no se reproducen** (son del motor legacy); el sobre ya viaja
   con ellos desde siempre y el central no ha objetado.
 - En el repo **no existe importador del sobre** (solo `exportar_rutalara`); leer el `routlar1` se

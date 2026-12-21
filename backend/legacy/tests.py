@@ -55,7 +55,7 @@ class LegacyMapaTest(SimpleTestCase):
             )
             filas = dict(cur.fetchall())
         self.assertEqual(sorted(filas), sorted(ESQUEMAS))
-        self.assertEqual(sum(filas.values()), 430, "Deben quedar 430 tablas/vistas tras la limpieza de colas")
+        self.assertEqual(sum(filas.values()), 431, "Deben quedar 431 tablas/vistas tras la limpieza de colas y SMP_JOB_HISTORY_U")
 
     def test_centro_130659_en_establecimiento(self):
         with self.conn.cursor() as cur:
@@ -98,7 +98,7 @@ class LegacyMapaTest(SimpleTestCase):
                 (list(ESQUEMAS),),
             )
             reales = {f'"{s}"."{t}"' for s, t in cur.fetchall()}
-        self.assertEqual(len(m.__all__), 430)
+        self.assertEqual(len(m.__all__), 431)
         self.assertEqual(tablas, reales, "El mapa debe cubrir exactamente las tablas/vistas migradas")
 
     def test_lectura_y_escritura_en_esquema_temporal(self):

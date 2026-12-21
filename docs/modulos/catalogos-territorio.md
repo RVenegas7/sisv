@@ -73,7 +73,7 @@
 
 ## `legacy`
 
-- `models_legacy.py` **generado** (`managed=False`, solo lectura) para las 430 tablas/vistas de
+- `models_legacy.py` **generado** (`managed=False`, solo lectura) para las 431 tablas/vistas de
   `sismai`/`inbdlar1`/`legacy`/`historico`; regenerar con `manage.py mapear_legacy`.
 - Inventario priorizado en `legancy/analisis/PRIORIDADES_LEGACY.md` (P1 dominio 32, P2 operativo 185,
   P3 213).

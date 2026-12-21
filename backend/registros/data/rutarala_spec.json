@@ -407,7 +407,9 @@
    "JEFECIVIL",
    "JEFECIVILCI",
    "FECHAREGCIVIL",
-   "ESPECIAL"
+   "ESPECIAL",
+   "VALIDADO",
+   "ID_OLD"
   ],
   "T_COMAGUDA": [
    "ID",

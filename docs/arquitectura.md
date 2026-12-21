@@ -116,7 +116,7 @@ Pruebas: `frontend/src/api/axios.test.js` (8).
 | `conciliacion` | Auditoría ENO/neonatal/materna contra el crudo legacy. |
 | `territorio` | `DivisionTerritorial` (estado→comunidad), `ASIC`, export a `territorio_apn`. |
 | `seguridad` | `Organizacion` jerárquica, `Perfil` con rol, auth por sesión, alcance y permisos. |
-| `legacy` | `models_legacy.py` generado (`managed=False`) para las 430 tablas del legado. |
+| `legacy` | `models_legacy.py` generado (`managed=False`) para las 431 tablas del legado. |
 
 ## Seguridad
 

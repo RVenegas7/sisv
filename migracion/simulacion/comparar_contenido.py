@@ -59,7 +59,7 @@ def main():
     tocados = set()
     try:
         for linea in open(f"/tmp/opencode/manifiesto_{env}.txt"):
-            partes = linea.rstrip("\n").split("|")
+            partes = [x.strip() for x in linea.rstrip("\n").split("|")]
             if len(partes) == 4 and partes[1] in ("1", "2"):
                 tocados.add((partes[0], partes[3]))
     except FileNotFoundError:

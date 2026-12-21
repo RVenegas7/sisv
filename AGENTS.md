@@ -72,7 +72,7 @@ auditoria/          reportes y actas (ignorado por git)
 - `conciliacion` — auditoría ENO/neonatal/materna contra el crudo legacy.
 - `territorio` — división político-territorial, ASIC y BD auxiliar `territorio_apn`.
 - `seguridad` — organizaciones, perfiles/roles, auth por sesión, alcance y permisos.
-- `legacy` — `models_legacy.py` generado (solo lectura) para las 430 tablas del legado.
+- `legacy` — `models_legacy.py` generado (solo lectura) para las 431 tablas del legado.
 
 ## Reglas que no se rompen
 

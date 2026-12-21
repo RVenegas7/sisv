@@ -147,6 +147,11 @@ else
 fi
 
 # 2) Generar artefactos (parfiles, driver de export, conteos)
+# Antes de leer la lista de tablas del espejo: SMP_JOB_HISTORY_U es la fuente de
+# TEMP.T_AUDITORIA y no estaba en el espejo inicial (se excluia por SMP_*).
+log "Asegurando tablas extra del espejo"
+docker exec -i "$PG_CONT" psql -U sis_user -d sis_salud_db -v ON_ERROR_STOP=1 \
+  < migracion/espejo_agregar_smp_job_history_u.sql
 log "Generando artefactos en $WORK"
 mkdir -p "$WORK" "$CSV_DIR"
 esq_args=()

@@ -25,6 +25,10 @@ ENV_LC="$(echo "$ESQUEMA" | tr '[:upper:]' '[:lower:]')"
 CONT_ORA=sis_oracle_legacy
 CONT_PG=sis_postgres_dev
 ORA_PASS="${ORA_PASS:-oracle123}"
+# Los sobres `routlar1_*.ZIP` se exportan con `exp owner=TEMP`: el esquema
+# origen dentro del .dmp es TEMP, no el esquema de validación. Se puede
+# sobrescribir con FROMUSER=... si algún respaldo histórico usó otro.
+FROMUSER="${FROMUSER:-TEMP}"
 WORK=/tmp/opencode
 mkdir -p "$WORK"
 
@@ -38,7 +42,7 @@ docker exec "$CONT_ORA" bash -lc "echo \"DROP USER $ESQUEMA CASCADE;\" | sqlplus
 docker exec "$CONT_ORA" bash -lc "echo \"CREATE USER $ESQUEMA IDENTIFIED BY $ESQUEMA DEFAULT TABLESPACE USERS QUOTA UNLIMITED ON USERS; GRANT CONNECT,RESOURCE TO $ESQUEMA;\" | sqlplus -s system/$ORA_PASS@XE"
 docker cp "$DMP" "$CONT_ORA:/tmp/routlar1.dmp"
 docker exec "$CONT_ORA" bash -lc \
-  "imp USERID=system/$ORA_PASS FILE=/tmp/routlar1.dmp FROMUSER=$ESQUEMA TOUSER=$ESQUEMA INDEXES=N CONSTRAINTS=N GRANTS=N IGNORE=Y LOG=/tmp/imp.log; tail -5 /tmp/imp.log"
+  "imp USERID=system/$ORA_PASS FILE=/tmp/routlar1.dmp FROMUSER=$FROMUSER TOUSER=$ESQUEMA INDEXES=N CONSTRAINTS=N GRANTS=N IGNORE=Y LOG=/tmp/imp.log; tail -5 /tmp/imp.log"
 
 echo "== 2. Extrayendo IDs y columnas de cada T_* =="
 cat > "$WORK/_ids.sql" <<SQL

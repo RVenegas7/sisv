@@ -1,9 +1,11 @@
 """Pruebas de registros: CRUD, alcance multicentro, permisos, CIE por fecha, dashboard."""
 
+import json
 import os
 import shutil
 import tempfile
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -12,7 +14,9 @@ from django.core.management.base import CommandError
 from django.utils import timezone
 from tests_sisv import SISVBase, FECHA_CORTE
 
-from registros.management.commands.exportar_rutalara import _sanear
+from registros.management.commands.exportar_rutalara import (
+    SPEC_JSON, _linea_evento, _sanear, _sql_auditoria, _valor_csv,
+)
 from registros.models import ConfiguracionGeneral, Defuncion, FichaVigilancia, Nacimiento
 from vigilancia.services import semana_epidemiologica
 
@@ -2378,6 +2382,58 @@ class ExportarRutalaraSanearTests(SISVBase):
 
     def test_pipe_suelto_queda_espacio(self):
         self.assertEqual(_sanear("|"), " ")
+
+    def test_valor_csv_nulos_fechas_y_enteros(self):
+        self.assertEqual(_valor_csv(None), "")
+        self.assertEqual(_valor_csv(datetime(2026, 12, 15, 8, 30, 5)), "2026-12-15 08:30:05")
+        self.assertEqual(_valor_csv(date(2026, 12, 15)), "2026-12-15")
+        self.assertEqual(_valor_csv(2048.0), "2048")
+        self.assertEqual(_valor_csv(Decimal("0")), "0")
+
+    def test_linea_evento_incluye_status_y_ams(self):
+        # T_EVENTOS.csv lleva las 6 columnas del DDL real, sin cabecera.
+        self.assertEqual(
+            _linea_evento("CERTNACIMIENTO", "1", "2026-12-15 08:00:00", 123,
+                          Decimal("0"), "20261250"),
+            "CERTNACIMIENTO|1|2026-12-15 08:00:00|123|0|20261250",
+        )
+
+    def test_linea_evento_status_ams_nulos_como_vacios(self):
+        self.assertEqual(
+            _linea_evento("USUARIOS", "2", "2026-12-15 08:00:00", 7, None, None),
+            "USUARIOS|2|2026-12-15 08:00:00|7||",
+        )
+
+
+class ExportarRutalaraSpecTests(SISVBase):
+    """Estructura del spec alineada con el sobre real del 15/12/2026."""
+
+    def test_t_certnaci_incluye_validado_e_id_old(self):
+        with open(SPEC_JSON, encoding="utf-8") as f:
+            spec = json.load(f)
+        cols = spec["columnas"]["T_CERTNACI"]
+        self.assertEqual(cols[-2:], ["VALIDADO", "ID_OLD"])
+        self.assertEqual(len(cols), 32)
+        self.assertEqual(spec["mapeo"]["CERTNACIMIENTO"], ["CERTNACIMIENTO", "T_CERTNACI"])
+
+    def test_t_auditoria_se_exporta_completa_sin_eventos(self):
+        """§16: T_AUDITORIA viaja completa desde SMP_JOB_HISTORY_U, no event-driven."""
+        with open(SPEC_JSON, encoding="utf-8") as f:
+            spec = json.load(f)
+        cols = spec["columnas"]["T_AUDITORIA"]
+        self.assertEqual(cols, [
+            "ID", "NOMBREFORMA", "NOMBRETABLA", "EVENTO", "NOMBREREGISTRO",
+            "IDREGISTRO", "PC", "HUSUARIO", "FECHA_OPE", "STATUS",
+        ])
+        sql = _sql_auditoria(cols)
+        self.assertTrue(sql.startswith(
+            'SELECT "ID", "NOMBREFORMA", "NOMBRETABLA", "EVENTO", '
+            '"NOMBREREGISTRO", "IDREGISTRO", "PC", "HUSUARIO", "FECHA_OPE", '
+            '"STATUS" FROM sismai."SMP_JOB_HISTORY_U" '
+        ))
+        self.assertIn('"STATUS" IS NULL', sql)
+        self.assertIn("TO_CHAR(\"FECHA_OPE\", 'YYYY') >= '2019'", sql)
+        self.assertTrue(sql.endswith('ORDER BY "ID"'))
 
 
 

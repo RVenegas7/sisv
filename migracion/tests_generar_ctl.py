@@ -4,7 +4,7 @@
 #
 #  Se corre directo (sin Django, sin Oracle): solo valida la lógica pura del
 #  generador (parseo del DDL, detección de `|` en texto, máscaras de fecha,
-#  FILLER, columnas omitidas y salto de T_CERTNACI).
+#  FILLER, columnas omitidas y estructura de T_EVENTOS/T_CERTNACI/T_AUDITORIA).
 #
 #    ./.venv/bin/python migracion/tests_generar_ctl.py
 #    ./.venv/bin/python -m unittest migracion.tests_generar_ctl -v   (con cwd=raíz)
@@ -41,6 +41,37 @@ class ParsearDDLTests(unittest.TestCase):
         self.assertEqual(mapa["NOMBRE"], ("VARCHAR2(100)", False))
         self.assertEqual(mapa["FECHA_M"], ("DATE", False))
         self.assertEqual(mapa["CODIGO"], ("CHAR(1)", True))
+
+    def test_ddl_real_t_certnaci_tiene_validado_e_id_old(self):
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "simulacion", "00_ddl_temp_04082026.sql")
+        with open(ruta, encoding="utf-8") as f:
+            ddl = g.parsear_ddl(f.read())
+        orden, mapa = ddl["T_CERTNACI"]
+        self.assertEqual(len(orden), 32)
+        self.assertEqual(orden[-2:], ["VALIDADO", "ID_OLD"])
+        self.assertEqual(mapa["VALIDADO"], ("NUMBER(1,0)", False))
+        self.assertEqual(mapa["ID_OLD"], ("NUMBER", False))
+
+    def test_ddl_real_t_eventos_coincide_con_columnas_del_csv(self):
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "simulacion", "00_ddl_temp_04082026.sql")
+        with open(ruta, encoding="utf-8") as f:
+            ddl = g.parsear_ddl(f.read())
+        orden, _mapa = ddl["T_EVENTOS"]
+        self.assertEqual(orden, g.T_EVENTOS_COLUMNAS)
+        self.assertEqual(orden, ["TABLA", "EVENTO", "FECHA", "ID", "STATUS", "AMS"])
+
+    def test_ddl_real_t_auditoria_tiene_diez_columnas(self):
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "simulacion", "00_ddl_temp_04082026.sql")
+        with open(ruta, encoding="utf-8") as f:
+            ddl = g.parsear_ddl(f.read())
+        orden, _mapa = ddl["T_AUDITORIA"]
+        self.assertEqual(orden, [
+            "ID", "NOMBREFORMA", "NOMBRETABLA", "EVENTO", "NOMBREREGISTRO",
+            "IDREGISTRO", "PC", "HUSUARIO", "FECHA_OPE", "STATUS",
+        ])
 
 
 class LineasDatosTests(unittest.TestCase):
@@ -108,19 +139,30 @@ class GenerarCtlTests(unittest.TestCase):
             g.generar_ctl("T_PRUEBA", ["ID"], orden_ddl, mapa, {},
                           "truncate", "UTF8", con_cabecera=True)
 
-    def test_t_eventos_sin_cabecera_y_columnas_faltantes_nullable(self):
-        # T_EVENTOS: el CSV trae 4 de 6 columnas; STATUS/AMS (nullable) quedan NULL.
+    def test_t_eventos_sin_cabecera_con_seis_columnas(self):
+        # T_EVENTOS: el CSV trae las 6 columnas del manifiesto, incluidas STATUS/AMS.
         orden_ddl = ["TABLA", "EVENTO", "FECHA", "ID", "STATUS", "AMS"]
         mapa = {"TABLA": ("VARCHAR2(100)", True), "EVENTO": ("CHAR(1)", True),
                 "FECHA": ("DATE", False), "ID": ("FLOAT(126)", True),
                 "STATUS": ("NUMBER(1,0)", False), "AMS": ("VARCHAR2(12)", False)}
-        cols_csv = ["TABLA", "EVENTO", "FECHA", "ID"]
+        cols_csv = ["TABLA", "EVENTO", "FECHA", "ID", "STATUS", "AMS"]
         ctl = g.generar_ctl("T_EVENTOS", cols_csv, orden_ddl, mapa,
                             {"FECHA": "YYYY-MM-DD HH24:MI:SS"},
                             "truncate", "UTF8", con_cabecera=False)
         self.assertIn("OPTIONS (SKIP=0)", ctl)
-        self.assertNotIn('"STATUS"', ctl)
-        self.assertNotIn('"AMS"', ctl)
+        self.assertIn('"STATUS" NULLIF "STATUS" = BLANKS', ctl)
+        self.assertIn('"AMS" NULLIF "AMS" = BLANKS', ctl)
+        self.assertNotIn("FILLER", ctl)
+
+    def test_columnas_del_ddl_ausentes_nullable_quedan_null(self):
+        # Si el CSV omite una columna nullable del DDL, SQL*Loader la deja NULL.
+        orden_ddl = ["ID", "NOMBRE", "EXTRA"]
+        mapa = {"ID": ("NUMBER", True), "NOMBRE": ("VARCHAR2(100)", False),
+                "EXTRA": ("VARCHAR2(12)", False)}
+        cols_csv = ["ID", "NOMBRE"]
+        ctl = g.generar_ctl("T_PRUEBA", cols_csv, orden_ddl, mapa, {},
+                            "truncate", "UTF8", con_cabecera=True)
+        self.assertNotIn('"EXTRA"', ctl)
 
     def test_modo_replace(self):
         orden = ["ID"]

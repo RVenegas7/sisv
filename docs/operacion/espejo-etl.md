@@ -157,6 +157,10 @@ diferencias**. `CASOS_MMI` **10.871**.
 - Dump para casa: `descarga/sis_salud_db_2026-12-16.dump` (220 MB) + `descarga/SHA256SUMS`.
 - Respaldo previo de la BD de la oficina: `respaldo/pre_refresco_20261216.dump` (220 MB).
 - Copia en pendrive: `/media/program/Ventoy/sisv_2026-12-16/` (hash verificado; pendrive al 100 %).
+- **`SMP_JOB_HISTORY_U` (21/12/2026):** tabla excluida antes por el filtro de ruido `SMP_*`, necesaria
+  para `TEMP.T_AUDITORIA`. `migracion/espejo_agregar_smp_job_history_u.sql` la crea de forma
+  idempotente y `actualizar_espejo_pg.sh` la aplica antes de `espejo_generar.py`; el espejo local
+  quedó con **349 tablas** (SISMAI 257) y `SMP_JOB_HISTORY_U` **2.299.488** filas.
 
 ## Centros que la oficina agrupa y el certificado separa
 
