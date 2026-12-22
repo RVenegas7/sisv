@@ -62,7 +62,7 @@
 
 | Tema | Qué falta |
 |---|---|
-| Importar la CIE-11 del legacy | Leer `CAUSA_MMEDICO.CAUSA2/CAUSA3` en el ETL con normalizador (punto/espacio, tecleo) y decidir la causa básica: bajaría los 52.188 pendientes a ~1.250 |
+| Importar la CIE-11 del legacy | Respuestas de oficina recibidas (§60): básica por reglas OMS SP1–SP6 y M1–M12; falta implementar la selección sobre la cadena, soportar `/` y `&` en la confirmación y listar los códigos con dígito faltante para corregir con el codificador. `importar_codificacion_legacy --ejecutar` aún no se ha corrido |
 | Sugerencias de codificación | `proponer_codificacion` sobre lo que quede pendiente (la última corrida es del 11/11; ~1-2 h en segundo plano) |
 | Base temporal | `sis_salud_db_oficina` quedó del último `aplicar_dump_oficina.sh`; borrarla cuando no se use (`--limpiar`) |
 | Refresco semanal | Mantener el ciclo martes/miércoles (`oficina_refrescar_y_exportar.sh` + `aplicar_dump_oficina.sh`) |

@@ -97,6 +97,7 @@ INSTALLED_APPS = [
     "conciliacion",
     "despacho",
     "registradores",
+    "codificacion_oms",
     "legacy",
 ]
 
@@ -199,3 +200,6 @@ if _ip_local:
 CORS_ALLOW_ALL_ORIGINS = False
 
 FECHA_CORTE_CIE11 = date.fromisoformat(os.environ.get("FECHA_CORTE_CIE11", "2022-01-01"))
+
+# Contenedor local whoicd/icd-api (red interna sisv_net, alias icd-api, puerto 80).
+ICD_API_URL = os.environ.get("ICD_API_URL", "http://icd-api:80").rstrip("/")

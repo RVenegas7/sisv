@@ -5528,6 +5528,10 @@ Verificar además:
 **Decisión pendiente con el usuario:** si el importador toma la **última línea de la cadena** como
 básica (criterio provisional) y si SISV empieza a **sugerir** la básica aplicando las reglas de la OMS.
 
+> **Respondido por la oficina el 22/12/2026:** ver §60 (básica = normalmente la última, por regla;
+> espacio→punto es error de transcripción; códigos no resueltos = error de un dígito; `/` y `&` se
+> usan; reglas OMS SP1–SP6 y M1–M12).
+
 ### 52.6 Importación como sugerencia (implementado 07/12/2026)
 
 Comando `registros/management/commands/importar_codificacion_legacy.py` (dry-run por defecto,
@@ -5795,3 +5799,38 @@ continuación de §58):
 - **Pendientes que permanecen:** reproducción exacta de los logs
   `replLAR1.log`/`copyhistlar1.log`/`bloqlar1.log` y generación del `.dmp` con el `exp` 10g de
   oficina (bloqueo de permisos sobre `TEMP`, §39.6.7).
+
+
+## 60. [RESPUESTAS OFICINA 22/12/2026] CIE-11 del legacy: causa básica por reglas OMS (SP1–SP6, M1–M12) y normalización
+
+Respuestas de las codificadoras a las seis preguntas del §52.5:
+
+| # | Pregunta (§52.5) | Respuesta de la oficina |
+|---|---|---|
+| R1 | Qué línea de la cadena es la causa principal/básica | **Normalmente la última** de la cadena (a/b/c/d); las anteriores son directa y antecedentes. |
+| R2 | Cómo deciden la básica con 3–4 líneas | **Por regla** (no por criterio libre). |
+| R3 | Por qué escriben el punto como espacio (`5C70 0`) | **Error de transcripción**: debe ser `.`. El normalizador espacio→punto es correcto; la captura debería homogeneizarse. |
+| R4 | Códigos que no están en el catálogo CIE-11 (`MH16`, `8E4Y`, `6A90`, `5B72`, `8D1Z`) | **Son errores**: les falta un dígito. No son de una versión más nueva. Hay que **ubicarlos y corregirlos con el codificador**. |
+| R5 | Uso de postcoordinación `/` y `&` | **Se usan** a diario; hay que **conservarla** en la sugerencia, el reporte y la confirmación. |
+| R6 | ¿SISV puede sugerir la básica aplicando reglas OMS? | **Sí**; los nombres de las reglas son **SP1–SP6** (selección) y **M1–M12** (modificación). |
+
+**Implicaciones y pendientes que quedan abiertos:**
+
+- **Selección de la básica (R1, R2, R6):** `importar_codificacion_legacy.elegir_basica` hoy toma la
+  convención `INTERVALO` de la fila `a` (`INTERVALO_A`), no la cadena ni las reglas. Debe pasar a
+  proponer la básica aplicando **SP1–SP6** y luego **M1–M12** sobre las líneas del certificado,
+  usando «última línea» solo como punto de partida general. Falta conseguir el texto/tablas
+  oficiales de las reglas (manual OMS/OPS) y las agrupaciones de códigos que usan las M; no están
+  en el repo. Mientras tanto `INTERVALO_A` queda como aproximación provisional y hay que
+  contrastarla contra la regla.
+- **Códigos sin resolver (R4):** generar el listado de códigos CIE-11 que no resuelven
+  (`~3.201` apariciones, `2,0 %`; los más frecuentes `MH16`, `8E4Y`, `6A90`, `5B72`, `8D1Z`) con
+  frecuencia y certificados, para ubicar el dígito faltante con el codificador. No adivinar el
+  código ni tratarlos como versión más nueva.
+- **Postcoordinación (R5):** la confirmación hoy guarda solo el tallo de catálogo (FK); falta
+  soportar el cluster completo (`/` y `&`) en la confirmación, reportes y exportación, no solo en
+  `sugerencia_json`/`codigo_cluster`.
+- **Normalización (R3):** el normalizador ya convierte espacio→punto; falta verificar que no queden
+  espacios residuales y que la captura nueva use `.`.
+- **Estado de la importación:** `importar_codificacion_legacy --ejecutar` sigue **sin ejecutarse**;
+  se mantiene que SISV solo sugiere y la confirmación es humana (§52.6).

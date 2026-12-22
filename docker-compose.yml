@@ -14,6 +14,23 @@ version: '3.8'
 # chocaría con el nombre y, si se recreara, arrancaría con un volumen vacío.
 
 services:
+  icd-api:
+    image: whoicd/icd-api:latest
+    container_name: sisv_icd_api
+    restart: always
+    environment:
+      acceptLicense: "true"
+      saveAnalytics: "false"
+      include: "2024-01_es"
+      enableDoris: "true"
+    # Solo localhost para diagnóstico; la app lo consume por la red interna como `icd-api`.
+    ports:
+      - "127.0.0.1:8090:80"
+    networks:
+      sisv_net:
+        aliases:
+          - icd-api
+
   app:
     build: .
     image: sisv:latest
@@ -23,6 +40,15 @@ services:
       - docker/sisv.env
     ports:
       - "8020:8000"
+    depends_on:
+      - icd-api
+    networks:
+      - sisv_net
     # En Linux, permite llegar al PostgreSQL que corre en el host (DB_HOST=host.docker.internal).
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+networks:
+  sisv_net:
+    name: sisv_net
+    driver: bridge
