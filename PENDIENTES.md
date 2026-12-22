@@ -5834,3 +5834,12 @@ Respuestas de las codificadoras a las seis preguntas del §52.5:
   espacios residuales y que la captura nueva use `.`.
 - **Estado de la importación:** `importar_codificacion_legacy --ejecutar` sigue **sin ejecutarse**;
   se mantiene que SISV solo sugiere y la confirmación es humana (§52.6).
+
+**Fase 3 implementada (22/12/2026):** cliente `codificacion_oms/services/oms_icd_service.py`
+(`urllib`, DORIS, `codeinfo`, `autocode`, mapeo CIE-10 y validación de entidades) y comando
+`procesar_codificacion_legacy` (`--modelo defuncion|ficha|nacimiento|todos`, `--limite`, `--lote`,
+`--dry-run`, `--solo-pendientes`). Escribe solo en las tablas nuevas de `codificacion_oms`
+(lote, resultado vigente y `CodigoCIE11NoResuelto`); no toca `registros_*` ni Oracle. La prueba
+`--dry-run --limite=50` sobre mortalidad real consultó 50 certificados (49 validados, 1 discrepancia
+por regla M1 de DORIS, 2 con CIE-11 manual y 3 con sufijo legacy `.X`) sin escribir en la BD.
+Antes de una corrida real hay que aplicar la migración de `codificacion_oms` en el espejo local.

@@ -58,8 +58,9 @@ _ERRORES_CORRECCION = {
 _INVISIBLES_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
 # Marcas tipográficas que acompañan al código en el legacy.
 _MARCAS = "\u0086†‡*"
-# CIE-10: letra + 2 dígitos, opcionalmente . + 1-2 dígitos (p. ej. A09, J18.9).
-_CIE10_RE = re.compile(r"^[A-Z][0-9]{2}(\.[0-9]{1,2})?$")
+# CIE-10: letra + 2 dígitos, opcionalmente . + 1-2 dígitos o .X (p. ej. A09,
+# J18.9, C61.X del legacy para «no especificado»).
+_CIE10_RE = re.compile(r"^[A-Z][0-9]{2}(\.[0-9]{1,2}|\.X)?$")
 # CIE-10 compacto: J189 -> J18.9.
 _CIE10_COMPACTA_RE = re.compile(r"^[A-Z][0-9]{3}$")
 # CIE-11: tallos reales del catálogo local (37.211 códigos):
@@ -177,6 +178,10 @@ def _normalizar_pieza(pieza: str, errores: list[str]) -> tuple[str | None, str |
 
     # CIE-10 exacto (respetando I/O iniciales válidos como I10, O80).
     if _es_cie10(pieza):
+        if pieza.endswith(".X"):
+            # Convención del legacy para «no especificado»; se acepta como
+            # CIE-10, pero queda registrada para auditoría de transcripción.
+            _agregar_error(errores, "SUFIJO_X_LEGACY")
         return pieza, "CIE10"
     if _CIE10_COMPACTA_RE.match(pieza):
         # J189 -> J18.9 (no tocar antes de probar CIE-10 exacto).

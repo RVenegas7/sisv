@@ -203,3 +203,8 @@ FECHA_CORTE_CIE11 = date.fromisoformat(os.environ.get("FECHA_CORTE_CIE11", "2022
 
 # Contenedor local whoicd/icd-api (red interna sisv_net, alias icd-api, puerto 80).
 ICD_API_URL = os.environ.get("ICD_API_URL", "http://icd-api:80").rstrip("/")
+ICD_API_RELEASE = os.environ.get("ICD_API_RELEASE", "2024-01")
+ICD_API_LINEARIZATION = os.environ.get("ICD_API_LINEARIZATION", "mms")
+ICD_API_LANGUAGE = os.environ.get("ICD_API_LANGUAGE", "es")
+ICD_API_TIMEOUT = float(os.environ.get("ICD_API_TIMEOUT", "15"))
+ICD_API_REINTENTOS = int(os.environ.get("ICD_API_REINTENTOS", "2"))

@@ -155,6 +155,14 @@ class SanitizadorCie10Tests(SimpleTestCase):
         self.assertEqual(sanitizar_codigo("I10").codigo_normalizado, "I10")
         self.assertEqual(sanitizar_codigo("O80.0").codigo_normalizado, "O80.0")
 
+    def test_cie10_legacy_con_sufijo_x(self):
+        # El legacy usa .X para «no especificado» (C61.X, I10.X, P95.X).
+        for valor in ("C61.X", "I10.X", "P95.X"):
+            r = sanitizar_codigo(valor)
+            self.assertEqual(r.codigo_normalizado, valor)
+            self.assertEqual(r.clasificacion, CIE10_DETECTADO)
+            self.assertEqual(r.version_detectada, "CIE10")
+
     def test_cie10_catalogo_opcional(self):
         r = sanitizar_codigo("A09", catalogo_cie10={"A09", "J18.9"})
         self.assertEqual(r.clasificacion, CIE10_DETECTADO)
