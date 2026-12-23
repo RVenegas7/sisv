@@ -162,6 +162,27 @@ diferencias**. `CASOS_MMI` **10.871**.
   idempotente y `actualizar_espejo_pg.sh` la aplica antes de `espejo_generar.py`; el espejo local
   quedó con **349 tablas** (SISMAI 257) y `SMP_JOB_HISTORY_U` **2.299.488** filas.
 
+## Estado del espejo al 22/12/2026 (refresco en la oficina)
+
+`respaldo_total.sh` del 22/12; los 4 dumps se copiaron a `respaldo/respaldos_sismai/20261222/` con
+SHA256 verificado (`SISMAI.dmp` 1,1 GB, `HISTORICO.dmp` 97 MB, `INBDLAR1.dmp` 3,0 MB, `TEMP.dmp`
+2,2 MB). Importación con `WORK=/var/tmp/espejo_20261222`, `imp SHOW=Y` OK, rechazos BYTE reparados y
+verificación **349/349 tablas sin diferencias** (`tablas: oracle=349 pg=349 diferencias=0`;
+`SMP_JOB_HISTORY_U` **2.307.925** filas, `CASOS_MMI` **10.878**, `CERTNACIMIENTO` **443.247**).
+
+- ETL completo (`etl_comandos.sh --ejecutar`, log `/tmp/opencode/etl_20261222.log`): nacimientos
+  **442.934** (+186), defunciones **194.234** (+105), fichas **23.287** (+7; MI 10.125 / MM 751 /
+  violenta 12.409), consolidados ENO **93.199** (+236), EPI-15 **22.129** (+127), registradores
+  civiles **3.978** (+4), organizaciones **995** (sin cambios), CIE-10 **14.362**.
+- Dump para casa: `descarga/sis_salud_db_2026-12-22.dump` (269 MB, SHA256
+  `60a6862b382b45f5c7f0bd0bbbe76fd1c9360c4720f6de3426b03b8a4864060d`) + `descarga/SHA256SUMS`.
+- Respaldo previo de la BD de la oficina: `respaldo/pre_refresco_20261222.dump` (269 MB).
+- **Sobre del 22/12 (`routlar1_22122026_1235.ZIP`):** validado en `ENV2212` con
+  `validar_sobre.py`: **24/24** tablas con selección exacta y **82/82** columnas exactas. El sobre
+  trajo 4 eventos de `RENGLON_CASOSMM` (2 filas en `T_RCASOSMM`); faltaba ese mapeo en
+  `rutarala_spec.json` y se añadió (`RENGLON_CASOSMM → T_RCASOSMM`) con su prueba. También se
+  separaron `CREATE USER` y `GRANT` en `preparar_entorno_validacion.sh` (juntos daban `ORA-00911`).
+
 ## Centros que la oficina agrupa y el certificado separa
 
 Los dos `HOSP. DR. PASTOR OROPEZA` (IVSS/Barquisimeto vs Carora) comparten la org 800 de la oficina;

@@ -472,3 +472,39 @@ export async function quienFirmaba(registroCivil, fecha) {
   })
   return r.data.data
 }
+
+// --- Auditoría de codificación OMS (Fase 4) ---------------------------------
+export async function resumenAuditoriaOMS() {
+  const r = await api.get("/codificacion-oms/resumen/")
+  return r.data.data
+}
+
+export async function listarLotesOMS(params = {}) {
+  const r = await api.get("/codificacion-oms/lotes/", { params })
+  return { items: r.data.data, count: r.data.count, pagination: r.data.pagination }
+}
+
+export async function listarResultadosOMS(params = {}) {
+  const r = await api.get("/codificacion-oms/resultados/", { params })
+  return { items: r.data.data, count: r.data.count, pagination: r.data.pagination }
+}
+
+export async function obtenerResultadoOMS(id) {
+  const r = await api.get(`/codificacion-oms/resultados/${id}/`)
+  return r.data.data
+}
+
+export async function reprocesarResultadoOMS(id, payload = {}) {
+  const r = await api.post(`/codificacion-oms/resultados/${id}/reprocesar/`, payload)
+  return r.data.data
+}
+
+export async function listarNoResueltosOMS(params = {}) {
+  const r = await api.get("/codificacion-oms/no-resueltos/", { params })
+  return { items: r.data.data, count: r.data.count, pagination: r.data.pagination }
+}
+
+export async function actualizarNoResueltoOMS(id, payload) {
+  const r = await api.patch(`/codificacion-oms/no-resueltos/${id}/`, payload)
+  return r.data.data
+}

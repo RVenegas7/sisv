@@ -5843,3 +5843,66 @@ Respuestas de las codificadoras a las seis preguntas del §52.5:
 `--dry-run --limite=50` sobre mortalidad real consultó 50 certificados (49 validados, 1 discrepancia
 por regla M1 de DORIS, 2 con CIE-11 manual y 3 con sufijo legacy `.X`) sin escribir en la BD.
 Antes de una corrida real hay que aplicar la migración de `codificacion_oms` en el espejo local.
+
+## 61. [HECHO 22/12/2026] Refresco del espejo del 22/12 y codificación OMS Fase 4 (API + auditoría)
+
+### Refresco del espejo (22/12/2026)
+
+- **Origen:** `respaldo_total.sh` del 22/12; 4 dumps copiados a
+  `respaldo/respaldos_sismai/20261222/` con SHA256 verificado (`SISMAI.dmp` 1,1 GB,
+  `HISTORICO.dmp` 97 MB, `INBDLAR1.dmp` 3,0 MB, `TEMP.dmp` 2,2 MB).
+- **Importación:** `WORK=/var/tmp/espejo_20261222` (nuevo), `imp SHOW=Y` OK, rechazos BYTE reparados
+  y verificación **349/349 tablas sin diferencias** (`tablas: oracle=349 pg=349 diferencias=0`).
+  `SMP_JOB_HISTORY_U` **2.307.925** filas, `CASOS_MMI` **10.878**, `CERTNACIMIENTO` **443.247**.
+- **ETL completo** (`bash migracion/etl_comandos.sh --ejecutar`, log
+  `/tmp/opencode/etl_20261222.log`): nacimientos **442.934** (+186), defunciones **194.234**
+  (+105), fichas **23.287** (+7; MI 10.125 / MM 751 / violenta 12.409), consolidados ENO
+  **93.199** (+236), EPI-15 **22.129** (+127), registradores civiles **3.978** (+4),
+  organizaciones **995** (sin cambios), CIE-10 **14.362**.
+- **Salidas:** `descarga/sis_salud_db_2026-12-22.dump` (269 MB, SHA256
+  `60a6862b382b45f5c7f0bd0bbbe76fd1c9360c4720f6de3426b03b8a4864060d`) + `descarga/SHA256SUMS`;
+  respaldo previo de la BD de la oficina `respaldo/pre_refresco_20261222.dump` (269 MB).
+- **Sobre del 22/12** (`routlar1_22122026_1235.ZIP`): validado en `ENV2212` con
+  `validar_sobre.py` → **24/24** tablas con selección exacta y **82/82** columnas exactas. El sobre
+  traía 4 eventos de `RENGLON_CASOSMM` (2 filas en `T_RCASOSMM`) y ese mapeo faltaba en
+  `rutarala_spec.json`; se añadió `RENGLON_CASOSMM → T_RCASOSMM` con prueba en
+  `ExportarRutalaraSpecTests`. También se separaron `CREATE USER` y `GRANT` en
+  `migracion/simulacion/preparar_entorno_validacion.sh` (juntos daban `ORA-00911` en el Oracle local).
+
+### Codificación OMS Fase 4 (22/12/2026)
+
+- **Migración:** aplicada `codificacion_oms.0001_initial` en PostgreSQL real; solo creó
+  `codificacion_oms_lotecodificacionoms`, `codificacion_oms_resultadocodificacionoms` y
+  `codificacion_oms_codigocie11noresuelto`. No se tocaron tablas ni datos del legacy.
+- **API DRF** (`backend/codificacion_oms/api/`): permisos `puede_codificar` o `puede_configurar` y
+  alcance por organización (CENTRO por `organizacion_id`, REGIONAL por `estado`):
+  - `GET /api/codificacion-oms/resumen/` — KPIs globales y último lote.
+  - `GET /api/codificacion-oms/lotes/` — historial de lotes.
+  - `GET /api/codificacion-oms/resultados/` — paginado y filtrable por `estado_validacion`,
+    `clasificacion_sanitizacion`, `modulo`, búsqueda (`q`), discrepancias y errores de
+    transcripción; por defecto solo `es_vigente=True` (`?historicos=1` o `?vigente=0` incluye
+    históricos). Devuelve comparación lado a lado, errores de transcripción y reglas SP1–SP8/M1–M12.
+  - `POST /api/codificacion-oms/resultados/{id}/reprocesar/` — reevalúa un registro individual
+    contra `sisv_icd_api`; crea lote nuevo, marca el resultado anterior como no vigente y acepta
+    `codigo` opcional como override en memoria sin tocar el registro original.
+  - `GET /api/codificacion-oms/no-resueltos/` y `PATCH /api/codificacion-oms/no-resueltos/{id}/` —
+    revisión y corrección manual de `CodigoCIE11NoResuelto`.
+- **Frontend:** ruta aislada `/codificacion/auditoria-oms` con enlace «Auditoría OMS»; KPIs,
+  filtros rápidos (discrepancias, errores de transcripción, revisión humana), tabla y modal lado a
+  lado *Manual Legacy* vs *DORIS*, errores tipográficos, reglas SP/M, reproceso y sección de no
+  resueltos.
+- **Pruebas:** `codificacion_oms` **68 pruebas OK**; `manage.py check` OK y
+  `makemigrations --check --dry-run` sin cambios; frontend **58 pruebas OK** y `npm run build` OK.
+  Suite backend completa: **565 pruebas OK** (`EXIT=0`, log `/tmp/opencode/suite_backend_fase4.log`);
+  la prueba nueva de `RENGLON_CASOSMM` se ejecutó aparte (`ExportarRutalaraSpecTests` 3/3 OK; total
+  **566**).
+- **Piloto real:** `ICD_API_URL=http://127.0.0.1:8090 ./.venv/bin/python backend/manage.py
+  procesar_codificacion_legacy --modelo defuncion --limite=200` → EXIT=0, **Lote #1**
+  `MORTALIDAD COMPLETADO`: **200 procesados, 194 validados automáticos, 3 discrepancias, 3
+  requieren revisión humana, 0 errores API, 4 con errores de transcripción corregidos y 3 códigos
+  no resueltos** (`J18.9, J96.0`, `J22, J96.0, J80`, `J96.0`). Verificación de endpoints contra
+  PostgreSQL real con `admin`: `/resumen/`, `/lotes/`, `/resultados/` (paginación, filtros,
+  discrepancias y errores de transcripción) y `/no-resueltos/` responden 200 con los datos
+  esperados.
+- **Pendiente:** revisar los 3 códigos no resueltos con el codificador, ampliar la corrida piloto y
+  hacer commit/push cuando se autorice (los cambios de Fase 4 y documentación están sin commit).

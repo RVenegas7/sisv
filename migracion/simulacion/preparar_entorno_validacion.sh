@@ -39,7 +39,8 @@ DMP="$(find "$TI" -name '*.dmp' | head -1)"
 [ -n "$DMP" ] || { echo "ERROR: el ZIP no trae .dmp"; exit 1; }
 
 docker exec "$CONT_ORA" bash -lc "echo \"DROP USER $ESQUEMA CASCADE;\" | sqlplus -s system/$ORA_PASS@XE" >/dev/null 2>&1 || true
-docker exec "$CONT_ORA" bash -lc "echo \"CREATE USER $ESQUEMA IDENTIFIED BY $ESQUEMA DEFAULT TABLESPACE USERS QUOTA UNLIMITED ON USERS; GRANT CONNECT,RESOURCE TO $ESQUEMA;\" | sqlplus -s system/$ORA_PASS@XE"
+docker exec "$CONT_ORA" bash -lc "echo \"CREATE USER $ESQUEMA IDENTIFIED BY $ESQUEMA DEFAULT TABLESPACE USERS QUOTA UNLIMITED ON USERS;\" | sqlplus -s system/$ORA_PASS@XE"
+docker exec "$CONT_ORA" bash -lc "echo \"GRANT CONNECT,RESOURCE TO $ESQUEMA;\" | sqlplus -s system/$ORA_PASS@XE"
 docker cp "$DMP" "$CONT_ORA:/tmp/routlar1.dmp"
 docker exec "$CONT_ORA" bash -lc \
   "imp USERID=system/$ORA_PASS FILE=/tmp/routlar1.dmp FROMUSER=$FROMUSER TOUSER=$ESQUEMA INDEXES=N CONSTRAINTS=N GRANTS=N IGNORE=Y LOG=/tmp/imp.log; tail -5 /tmp/imp.log"

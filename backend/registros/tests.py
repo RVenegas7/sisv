@@ -2416,6 +2416,13 @@ class ExportarRutalaraSpecTests(SISVBase):
         self.assertEqual(len(cols), 32)
         self.assertEqual(spec["mapeo"]["CERTNACIMIENTO"], ["CERTNACIMIENTO", "T_CERTNACI"])
 
+    def test_mapeo_incluye_renglon_casosmm(self):
+        """El sobre del 22/12 trajo eventos de RENGLON_CASOSMM: faltaba en el mapeo."""
+        with open(SPEC_JSON, encoding="utf-8") as f:
+            spec = json.load(f)
+        self.assertEqual(spec["mapeo"]["RENGLON_CASOSMM"], ["RENGLON_CASOSMM", "T_RCASOSMM"])
+        self.assertIn("T_RCASOSMM", spec["columnas"])
+
     def test_t_auditoria_se_exporta_completa_sin_eventos(self):
         """§16: T_AUDITORIA viaja completa desde SMP_JOB_HISTORY_U, no event-driven."""
         with open(SPEC_JSON, encoding="utf-8") as f:

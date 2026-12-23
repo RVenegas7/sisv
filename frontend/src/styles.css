@@ -1971,3 +1971,199 @@ main.contenido {
   font-size: 0.85rem;
   color: var(--gris);
 }
+
+/* Auditoría de codificación OMS (Fase 4) */
+.etiqueta.revision { background: #6a1b9a; }
+.etiqueta.error { background: #c62828; }
+.etiqueta.pendiente { background: #6a6a6a; }
+
+.oms-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.oms-tabs .btn-mini,
+.oms-filtros-rapidos .btn-mini {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.oms-filtros-rapidos {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+
+.filtros .campo > span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.oms-modal {
+  width: min(1180px, 100%);
+}
+
+.oms-comparacion {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+
+.oms-lado-a-lado {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.oms-panel {
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 0.8rem 0.9rem;
+  background: #fbfcfd;
+}
+
+.oms-panel h3,
+.oms-bloque h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+  color: var(--verde-oscuro);
+}
+
+.oms-panel h4 {
+  margin: 0.7rem 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--gris);
+}
+
+.oms-datos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.oms-datos div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  border-bottom: 1px dashed var(--borde);
+  padding-bottom: 0.25rem;
+}
+
+.oms-datos dt {
+  font-size: 0.78rem;
+  color: var(--gris);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.oms-datos dd {
+  margin: 0;
+  text-align: right;
+  font-size: 0.88rem;
+  word-break: break-word;
+}
+
+.oms-bloque {
+  border-top: 1px solid var(--borde);
+  padding-top: 0.8rem;
+  margin-top: 0.8rem;
+}
+
+.oms-reglas {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.oms-reglas li.aplicada {
+  font-weight: 500;
+}
+
+.oms-regla-texto {
+  margin-left: 0.4rem;
+}
+
+.oms-reproceso {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.oms-reproceso input {
+  flex: 1;
+  min-width: 220px;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+  font: inherit;
+}
+
+.oms-reproceso .boton {
+  padding: 0.5rem 1rem;
+  font-size: 0.88rem;
+}
+
+.oms-acciones {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.oms-tabla-mini {
+  font-size: 0.78rem;
+}
+
+.oms-tabla-mini th,
+.oms-tabla-mini td {
+  white-space: normal;
+}
+
+.oms-json {
+  margin-top: 0.6rem;
+}
+
+.oms-json summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--azul);
+  font-weight: 600;
+}
+
+.oms-json pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 0.8rem;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  overflow-x: auto;
+  max-height: 280px;
+}
+
+.lista table input[type="text"] {
+  width: 100%;
+  min-width: 140px;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 820px) {
+  .oms-lado-a-lado {
+    grid-template-columns: 1fr;
+  }
+}

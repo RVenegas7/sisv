@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
-  exportarProductividad, exportarReportes, iniciarSesion, listarNacimientos, productividad,
+  actualizarNoResueltoOMS,
+  exportarProductividad, exportarReportes, iniciarSesion, listarNacimientos, listarNoResueltosOMS,
+  listarResultadosOMS, productividad, reprocesarResultadoOMS, resumenAuditoriaOMS,
   sesionActual,
 } from "./sisv"
 
@@ -92,5 +94,50 @@ describe("exportaciones", () => {
       responseType: "blob",
       timeout: 120000,
     })
+  })
+})
+
+describe("auditoría OMS (Fase 4)", () => {
+  it("resumenAuditoriaOMS devuelve los KPIs", async () => {
+    apiMock.cliente.get.mockResolvedValue({ data: { data: { total_procesados: 200 } } })
+    const datos = await resumenAuditoriaOMS()
+    expect(apiMock.cliente.get).toHaveBeenCalledWith("/codificacion-oms/resumen/")
+    expect(datos.total_procesados).toBe(200)
+  })
+
+  it("listarResultadosOMS envía filtros y expone paginación", async () => {
+    apiMock.cliente.get.mockResolvedValue({
+      data: { data: [{ id: 9 }], count: 1, pagination: { pagina: 1, paginas: 1 } },
+    })
+    const r = await listarResultadosOMS({ estado_validacion: "DISCREPANCIA", q: "CA40" })
+    expect(apiMock.cliente.get).toHaveBeenCalledWith("/codificacion-oms/resultados/", {
+      params: { estado_validacion: "DISCREPANCIA", q: "CA40" },
+    })
+    expect(r).toEqual({ items: [{ id: 9 }], count: 1, pagination: { pagina: 1, paginas: 1 } })
+  })
+
+  it("reprocesarResultadoOMS hace POST al endpoint individual", async () => {
+    apiMock.cliente.post.mockResolvedValue({ data: { data: { resultado: { id: 10 } } } })
+    const r = await reprocesarResultadoOMS(9, { codigo: "BA41.Z" })
+    expect(apiMock.cliente.post).toHaveBeenCalledWith(
+      "/codificacion-oms/resultados/9/reprocesar/",
+      { codigo: "BA41.Z" },
+    )
+    expect(r.resultado.id).toBe(10)
+  })
+
+  it("listarNoResueltosOMS y actualizarNoResueltoOMS usan su ruta", async () => {
+    apiMock.cliente.get.mockResolvedValue({ data: { data: [], count: 0, pagination: {} } })
+    await listarNoResueltosOMS({ estado: "PENDIENTE" })
+    expect(apiMock.cliente.get).toHaveBeenCalledWith("/codificacion-oms/no-resueltos/", {
+      params: { estado: "PENDIENTE" },
+    })
+    apiMock.cliente.patch.mockResolvedValue({ data: { data: { id: 3, estado: "CORREGIDO" } } })
+    const r = await actualizarNoResueltoOMS(3, { sugerencia_correccion: "MH16.0" })
+    expect(apiMock.cliente.patch).toHaveBeenCalledWith(
+      "/codificacion-oms/no-resueltos/3/",
+      { sugerencia_correccion: "MH16.0" },
+    )
+    expect(r.estado).toBe("CORREGIDO")
   })
 })

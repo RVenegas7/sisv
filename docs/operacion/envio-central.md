@@ -92,6 +92,10 @@ Comparando los sobres reales del 14/10 y 20/10 con `manage.py exportar_rutalara`
   **`T_AUDITORIA` 9.634 filas idénticas en sus 10 columnas** (desde `SISMAI.SMP_JOB_HISTORY_U`,
   filtro `STATUS IS NULL` y año ≥ 2019; ver §59 de `PENDIENTES.md`). Sin brechas de datos ni
   estructura en el sobre del 15/12.
+- **Verificación 22/12/2026 (sobre del 22/12, `routlar1_22122026_1235.ZIP`):** **24/24** tablas con
+  selección exacta y **82/82** columnas exactas en `ENV2212`. El sobre trajo 4 eventos de
+  `RENGLON_CASOSMM` (2 filas en `T_RCASOSMM`); faltaba ese mapeo en `rutarala_spec.json` y se
+  añadió `RENGLON_CASOSMM → T_RCASOSMM` con su prueba (ver §61 de `PENDIENTES.md`).
 
 ## Lado SISV: producir el sobre propio (pendiente, no bloqueante)
 

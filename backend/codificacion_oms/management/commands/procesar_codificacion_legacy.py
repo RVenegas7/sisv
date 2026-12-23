@@ -152,11 +152,14 @@ class Command(BaseCommand):
         )
 
     # ------------------------------------------------------------------ entrada
-    def handle(self, *args, **opts):
-        self.dry_run = bool(opts["dry_run"])
-        self.solo_pendientes = bool(opts["solo_pendientes"])
-        self.service = OmsIcdService()
-        self.lote = None
+    def _inicializar_estado(
+        self, *, dry_run: bool, solo_pendientes: bool, lote=None, service=None
+    ):
+        """Deja el comando listo para procesar (también se usa al reprocesar)."""
+        self.dry_run = bool(dry_run)
+        self.solo_pendientes = bool(solo_pendientes)
+        self.service = service or OmsIcdService()
+        self.lote = lote
         self.estadisticas = {
             "total": 0,
             "procesados": 0,
@@ -178,6 +181,12 @@ class Command(BaseCommand):
         self.ejemplos_transcripcion: list[dict] = []
         self.ejemplos_discrepancia: list[dict] = []
         self.errores_api_ejemplos: list[dict] = []
+
+    def handle(self, *args, **opts):
+        self._inicializar_estado(
+            dry_run=bool(opts["dry_run"]),
+            solo_pendientes=bool(opts["solo_pendientes"]),
+        )
 
         modelos = (
             list(MODELOS)
@@ -385,6 +394,17 @@ class Command(BaseCommand):
     # ------------------------------------------------------------- mortalidad
     def _procesar_defuncion(self, d: Defuncion) -> ResultadoCodificacionOMS:
         causas = list(d.causas_detalle.all())
+        codigo_override = _texto(getattr(d, "_codigo_override", ""))
+        if codigo_override and causas:
+            # Corrección manual para reprocesar sin tocar el registro original:
+            # se sustituye solo en memoria el código de la causa básica/principal.
+            objetivo = next((c for c in causas if c.es_causa_basica), None)
+            if objetivo is None:
+                objetivo = next(
+                    (c for c in causas if c.parte == "I" and c.linea == "a"),
+                    causas[0],
+                )
+            objetivo.codigo_cluster = codigo_override
         causa_principal = (
             next((c for c in causas if c.es_causa_basica), None)
             or next(
@@ -403,6 +423,8 @@ class Command(BaseCommand):
                 or (d.cie11.codigo if d.cie11_id else "")
                 or (d.cie10.codigo if d.cie10_id else "")
             )
+        if codigo_override:
+            codigo_representativo = codigo_override
         sanit_rep = (
             sanitizar_codigo(codigo_representativo)
             if codigo_representativo
@@ -439,6 +461,22 @@ class Command(BaseCommand):
                     registro_clave=f"defuncion:{d.id}",
                     registro_numero=d.registro_numero,
                 )
+        elif codigo_override:
+            self._agregar_causa_a_doris(
+                codigo_crudo=codigo_override,
+                texto_crudo=_texto(d.causa_descrita_medico),
+                parte="I",
+                linea="a",
+                orden=1,
+                parte_i=parte_i,
+                parte_ii=parte_ii,
+                resoluciones=resoluciones,
+                log_transcripcion=log_transcripcion,
+                no_resueltos=no_resueltos,
+                poscoordinados=poscoordinados,
+                registro_clave=f"defuncion:{d.id}",
+                registro_numero=d.registro_numero,
+            )
         else:
             # Fallback a los campos de texto/cabecera del EV-14 cuando el legacy
             # no trajo filas de `DefuncionCausa`.
@@ -943,7 +981,8 @@ class Command(BaseCommand):
     # ------------------------------------------------------------- morbilidad
     def _procesar_ficha(self, f: FichaVigilancia) -> ResultadoCodificacionOMS:
         codigo = (
-            _texto(f.cie10_legacy)
+            _texto(getattr(f, "_codigo_override", ""))
+            or _texto(f.cie10_legacy)
             or (f.cie11.codigo if f.cie11_id else "")
             or (f.cie10.codigo if f.cie10_id else "")
         )
@@ -982,7 +1021,8 @@ class Command(BaseCommand):
 
     def _procesar_nacimiento(self, n: Nacimiento) -> ResultadoCodificacionOMS:
         codigo = (
-            _texto(n.cie10_legacy)
+            _texto(getattr(n, "_codigo_override", ""))
+            or _texto(n.cie10_legacy)
             or (n.cie11.codigo if n.cie11_id else "")
             or (n.cie10.codigo if n.cie10_id else "")
         )

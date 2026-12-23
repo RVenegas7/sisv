@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/vigilancia/", include("vigilancia.urls")),
     path("api/despacho/", include("despacho.urls")),
     path("api/registradores/", include("registradores.urls")),
+    path("api/codificacion-oms/", include("codificacion_oms.api.urls")),
 ]
 
 # Frontend compilado: el resto de rutas son del React Router (SPA). Se excluye /api, /admin

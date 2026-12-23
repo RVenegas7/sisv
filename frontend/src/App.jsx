@@ -19,6 +19,7 @@ import Registradores from "./pages/Registradores"
 import RegistroMMMN from "./pages/RegistroMMMN"
 import Productividad from "./pages/Productividad"
 import ConsultaCertificados from "./pages/ConsultaCertificados"
+import AuditoriaOMS from "./pages/AuditoriaOMS"
 import Login from "./pages/Login"
 
 const NAVEGACION = [
@@ -31,6 +32,7 @@ const NAVEGACION = [
       { enlace: "/registros/mm", rotulo: "Muerte Materna (MM)" },
       { enlace: "/registros/mi", rotulo: "Muerte Infantil (MI)" },
       { enlace: "/codificacion", rotulo: "Codificación" },
+      { enlace: "/codificacion/auditoria-oms", rotulo: "Auditoría OMS" },
       { enlace: "/productividad", rotulo: "Productividad por usuario" },
     ],
   },
@@ -188,6 +190,7 @@ export default function App() {
           {/* Alias heredado: el módulo se llamaba MN (0–30 días) y pasó a MI (Muerte Infantil). */}
           <Route path="/registros/mn" element={<RegistroMMMN tipo="MI" />} />
           <Route path="/codificacion" element={<Codificacion usuario={usuario} />} />
+          <Route path="/codificacion/auditoria-oms" element={<AuditoriaOMS />} />
           <Route path="/consulta" element={<ConsultaCertificados />} />
           <Route path="/productividad" element={<Productividad />} />
           <Route path="/vigilancia" element={<Vigilancia usuario={usuario} />} />

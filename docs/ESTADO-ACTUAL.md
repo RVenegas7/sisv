@@ -1,4 +1,4 @@
-# Estado actual del proyecto (09/12/2026)
+# Estado actual del proyecto (22/12/2026)
 
 ## Envío al central — **operativo**
 
@@ -8,53 +8,42 @@
   Windows (`IDOLD` → `ID_OLD` y `SPOOL T:` → `C:\RoutLar1`). Detalle en `operacion/envio-central.md`.
 - Servidor nuevo (VM `sismai-lara`, Oracle 10.1.0.3.0): estructura idéntica — SISMAI 350, INBDLAR1
   83, HISTORICO 10, **TEMP 83** (ya con `T_CERTNACI`).
-- El sobre del **08/12** salió (confirmado por la oficina el 09/12). **Pendiente:** verificar que
-  llevó los 5 archivos y `T_CERTNACI`, y cuadrar sus conteos contra el espejo (§38). Del sobre del
-  **01/12** tampoco consta la verificación.
+- Sobres verificados: **15/12** (23/23 selección exacta, 82/82 columnas, contenido idéntico) y
+  **22/12** (24/24 selección exacta, 82/82 columnas; se añadió el mapeo faltante
+  `RENGLON_CASOSMM → T_RCASOSMM`). **Pendiente:** verificación documentada de los sobres del
+  **01/12** y **08/12** y cuadrar sus conteos contra el espejo (§38).
 
 ## Datos
 
-- **Casa**: espejo al **02/12/2026** (`descarga/sis_salud_db_2026-12-02.dump`, 227 MB); ETL del
-  02/12 23:03. Nacimientos 441.976, defunciones 193.679, ENO 75.500, EPI-15 17.011, registradores
-  4.189, organizaciones 425 (421 centros). **Pendiente** aplicar el dump del 09/12.
-- **Oficina (refresco del 09/12/2026)**: `exp` de las 09:36 → espejo verificado **348/348 tablas sin
-  diferencias** (`CERTNACIMIENTO` **442.590**, último certificado del 09/12 09:28; `CASOS_MMI`
-  **10.860**) y ETL completo, repetido con **0 altas** en la segunda pasada. Nacimientos **442.277**
-  (+301), defunciones **193.939** (+260), fichas **23.269** (MI 10.109 / MM 749 / violenta 12.409),
-  consolidados ENO **92.715** (+256), EPI-15 **21.983** (+28), registradores civiles **3.966** (+8),
-  organizaciones **995** (sin cambios), CIE pendientes **52.694** (+260); `max(fecha_emision)` =
-  09/12/2026. Dump: `descarga/sis_salud_db_2026-12-09.dump` (221 MB) + `SHA256SUMS_2026-12-09.txt`.
-- **Muertes fetales (09/12/2026):** el anexo semanal MMI las dejaba fuera (certificado
-  `MFETAL=1`, sin edad ni fecha de nacimiento, y no genera `Nacimiento`). Ya se mapean a
-  `Defuncion.es_muerte_fetal` (**3.348** en el espejo, **128** en 2026), se cuentan como nacidos
-  muertos y se listan aparte (§54). La semana 4 de 2026 pasa de 0 a **6** nacidos muertos
-  (231 defunciones = 225 con edad + 6 fetales).
-- El resto de este apartado (codificación, backfills, sugerencias, CIE-11 del legacy y granularidad
-  ENO) describe **casa al 02/12/2026**.
-- **El lote 2019-2020 se recuperó el 06/12/2026** copiando sus 17.371 filas desde la base de la
-  oficina del mismo dump (`sis_salud_db_oficina`), con el catálogo CIE idéntico: se añadieron sin `id`
-  para no chocar con los 3.911 ids ya usados. Con eso la base local cuadra con la oficina
-  (193.679 = 193.679) y no quedó ningún CIE huérfano. **El `lara_2019_2020.xlsx` no está en el
-  equipo** (nunca se versionó y no aparece en ninguna carpeta), así que ese lote ya no se puede
-  recargar con `cargar_lara_2019_2020`; si la oficina lo envía, el comando no duplicará nada
-  (idempotente por `legacy_id`).
-- Codificación CIE: **141.491** codificadas / **52.188** pendientes (16.957 y 414 de ellas, de
-  2019-2020).
-- Backfills al día: `completar_numero_certificado` 100 % (193.679/193.679) y `numero_planilla`
-  441.546/441.976 (las 430 sin planilla vienen así del legacy, por confirmar).
-- **Sugerencias de codificación**: la última corrida es del **11/11**, anterior al refresco y al
-  lote 2019-2020, así que las 52.188 pendientes no tienen propuesta (`proponer_codificacion` hay que
-  repetirlo).
-- **La CIE-11 de 2022-2026 está codificada en el legacy** (en `CAUSA_MMEDICO.CAUSA2/CAUSA3`, no en el
-  catálogo `CIE10`): 50.931 de los 51.939 certificados (98,1 %) tienen código, y el 97,5 % de los
-  valores resuelven contra `catalogos_cie11` tras normalizar el punto/espacio. **SISV no lo importa**
-  porque el ETL solo lee `CAUSA_M`/`HCAUSABASICA`: ahí está el grueso de los 52.188 pendientes.
-  Detalle y **verificación pendiente en la oficina** en `PENDIENTES.md` §52.
-- **Los consolidados ENO/EPI-15 de casa no son «menos» que los de la oficina**: la base de la
-  oficina tiene **991 organizaciones CENTRO** (creadas por versiones anteriores del ETL) frente a las
-  **421 oficiales** de casa, así que agrupa en más filas. Los conteos por organización coinciden
-  (`HOSP. LA CARUCIEÑA` 1.065 = 1.065 consolidados; `AMB. LA PAZ` 196 = 196 EPI-15) y volver a correr
-  el ETL no creó nada nuevo (0 consolidados, 0 filas).
+- **Espejo local (oficina) al 22/12/2026**: refresco con `WORK=/var/tmp/espejo_20261222`,
+  `imp SHOW=Y` OK y verificación **349/349 tablas sin diferencias**; `SMP_JOB_HISTORY_U`
+  **2.307.925** filas, `CASOS_MMI` **10.878**, `CERTNACIMIENTO` **443.247**. ETL completo:
+  nacimientos **442.934** (+186), defunciones **194.234** (+105), fichas **23.287** (MI 10.125 /
+  MM 751 / violenta 12.409), consolidados ENO **93.199** (+236), EPI-15 **22.129** (+127),
+  registradores **3.978** (+4), organizaciones **995** (sin cambios), CIE-10 **14.362**.
+- **Dump para casa:** `descarga/sis_salud_db_2026-12-22.dump` (269 MB, SHA256
+  `60a6862b382b45f5c7f0bd0bbbe76fd1c9360c4720f6de3426b03b8a4864060d`) + `descarga/SHA256SUMS`;
+  respaldo previo de la BD de la oficina `respaldo/pre_refresco_20261222.dump` (269 MB).
+- **Sobre del 22/12** (`routlar1_22122026_1235.ZIP`): validado en `ENV2212` → **24/24** tablas con
+  selección exacta y **82/82** columnas exactas. Se añadió el mapeo faltante
+  `RENGLON_CASOSMM → T_RCASOSMM` en `rutarala_spec.json` (el sobre traía 4 eventos y 2 filas de
+  `T_RCASOSMM`).
+- **Muertes fetales:** mapeadas a `Defuncion.es_muerte_fetal` (3.351 en el legacy, 3.641 marcadas
+  en la app); la semana 4 de 2026 pasa de 0 a 6 nacidos muertos (§54).
+- **Lote 2019-2020:** recuperado el 06/12/2026 desde `sis_salud_db_oficina` (17.371 filas, sin `id`
+  para no chocar con los ids ya usados; `lara_2019_2020.xlsx` no está en el equipo). La base local
+  cuadra con la oficina en defunciones.
+- **Consolidados ENO/EPI-15:** los de la oficina tienen más filas porque su base tiene 991
+  organizaciones CENTRO frente a las 421 oficiales de casa; los conteos por organización coinciden
+  y el ETL de casa no crea filas nuevas.
+- **Codificación OMS (DORIS) — Fase 4 implementada (22/12/2026):** tablas nuevas
+  `codificacion_oms_lotecodificacionoms`, `codificacion_oms_resultadocodificacionoms` y
+  `codificacion_oms_codigocie11noresuelto`; API DRF en `/api/codificacion-oms/` (`resumen`, `lotes`,
+  `resultados`, `resultados/{id}/reprocesar`, `no-resueltos`) y pantalla aislada
+  `/codificacion/auditoria-oms`. Corrida piloto real con 200 defunciones (Lote #1): **200
+  procesados, 194 validados automáticos, 3 discrepancias, 3 requieren revisión humana, 0 errores
+  API, 4 con errores de transcripción corregidos y 3 códigos no resueltos** (`J18.9, J96.0`,
+  `J22, J96.0, J80`, `J96.0`). Detalle en `PENDIENTES.md` §61.
 
 ## Pendientes por dueño
 
@@ -62,6 +51,7 @@
 
 | Tema | Qué falta |
 |---|---|
+| Codificación OMS Fase 4 | Implementada y probada (piloto de 200 defunciones); falta revisar los 3 códigos no resueltos con el codificador y ampliar la corrida más allá de 200. Sin commit/push por instrucción |
 | Importar la CIE-11 del legacy | Respuestas de oficina recibidas (§60): básica por reglas OMS SP1–SP6 y M1–M12; falta implementar la selección sobre la cadena, soportar `/` y `&` en la confirmación y listar los códigos con dígito faltante para corregir con el codificador. `importar_codificacion_legacy --ejecutar` aún no se ha corrido |
 | Sugerencias de codificación | `proponer_codificacion` sobre lo que quede pendiente (la última corrida es del 11/11; ~1-2 h en segundo plano) |
 | Base temporal | `sis_salud_db_oficina` quedó del último `aplicar_dump_oficina.sh`; borrarla cuando no se use (`--limpiar`) |
@@ -71,7 +61,7 @@
 
 | Tema | Qué falta |
 |---|---|
-| Sobre del 01/12 | Verificar que salió con los 5 archivos y `T_CERTNACI`; revisar el del 08/12 |
+| Sobre del 22/12 | Validado (24/24 selección, 82/82 columnas); los sobres del 01/12 y 08/12 siguen sin verificación documentada |
 | Comparación del sobre | Cuadrar los conteos del `routlar1` contra el espejo tras el refresco (§38) |
 | Rol por módulo §46 | Revisar en oficina la atribución de los usuarios legacy |
 | Sobre SISV (§39.6) | Autorizar `INSERT` en `TEMP` (hoy `respaldo` tiene 0) o usar la cuenta de `TEMP` |
@@ -89,7 +79,8 @@
 
 ## Verificación
 
-- Backend: **441 pruebas OK** (`DJANGO_DB_ENGINE=sqlite DJANGO_SECRET_KEY=test-key manage.py test`
-  desde `backend/`).
-- Frontend: **28 pruebas OK** (`npm test`) y `npm run build`.
-- Contenedor `sisv_app` sano en `:8020`.
+- Backend: **566 pruebas OK** (suite completa 565 + prueba nueva de `RENGLON_CASOSMM` validada
+  aparte; `DJANGO_DB_ENGINE=sqlite DJANGO_SECRET_KEY=test-key manage.py test` desde `backend/`).
+- Frontend: **58 pruebas OK** (`npm test`) y `npm run build` OK.
+- `manage.py check` OK y `makemigrations --check --dry-run` sin cambios.
+- Contenedor `sisv_app` sano en `:8020`; `sisv_icd_api` activo en `127.0.0.1:8090`.
